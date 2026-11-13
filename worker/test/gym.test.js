@@ -57,12 +57,14 @@ test("today's workout ticks the task at the workout's end; none is made after it
   assert.deepEqual(gymOps(empty(), lift({ workouts: [w] }), NOW), []);
 });
 
-test('an extra (home abs) on a gym day ticks nothing and still lets the task be made', () => {
+test('an extra (home abs) on a gym day ticks the gym task: home instead of the gym', () => {
   const start = NOW - 2 * H;
   const w = { id: 'w2', name: 'Home abs', start, end: start + H / 4, extra: true };
   const doc = { items: { gym20261105: { id: 'gym20261105', text: gymText('Back', TODAY), section: 'today', done: false, doneAt: null, updatedAt: NOW - 3 * H, pos: NOW - 3 * H } }, tombs: {} };
-  assert.deepEqual(gymOps(doc, lift({ workouts: [w] }), NOW), []);
-  assert.equal(gymOps(empty(), lift({ workouts: [w] }), NOW)[0].item.id, 'gym20261105');
+  const ops = gymOps(doc, lift({ workouts: [w] }), NOW);
+  assert.equal(ops.length, 1);
+  assert.equal(ops[0].item.done, true);
+  assert.equal(ops[0].item.doneAt, start + H / 4);
 });
 
 test('a missed gym day: its open task goes; a done one stays', () => {
