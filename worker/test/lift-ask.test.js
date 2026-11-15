@@ -34,6 +34,21 @@ test('cleanAnswer: empty and repeated picks go', () => {
   assert.deepEqual(out, { answer: 'Hit them twice a week.', picks: [{ name: 'Romanian Deadlift (Barbell)', why: '3 x 8' }] });
 });
 
+test('cleanAnswer: a bundled pick becomes single picks; known and one-word-tail names stay whole', () => {
+  const known = new Set(['plank', 'crunch', 'rowing, stationary']);
+  const out = cleanAnswer({ answer: 'Core.', picks: [
+    { name: 'Side Plank, Ab Wheel', why: '3 x 10' },
+    { name: 'Plank; Crunch + Side Plank', why: 'again' },
+    { name: 'Rowing, Stationary', why: '10 min' },
+    { name: 'Jogging, Treadmill', why: '10 min' },
+  ] }, known);
+  assert.deepEqual(out.picks, [
+    { name: 'Side Plank', why: '3 x 10' }, { name: 'Ab Wheel', why: '3 x 10' },
+    { name: 'Plank', why: 'again' }, { name: 'Crunch', why: 'again' },
+    { name: 'Rowing, Stationary', why: '10 min' }, { name: 'Jogging, Treadmill', why: '10 min' },
+  ]);
+});
+
 test('cleanRoutine: reps or seconds, known muscles, no repeats; nothing usable is null', () => {
   assert.deepEqual(cleanRoutine({ name: ' Home abs ', items: [
     { name: 'Dead Bug', muscle: 'Core', equip: 'Bodyweight', sets: 3, lo: 10, hi: 12, seconds: null },
@@ -66,6 +81,9 @@ test('POST /api/lift/:code/ask answers, counts tokens, refuses bad input', async
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { answer: 'Add curls.', picks: [{ name: 'Lying Leg Curl (Machine)', why: '3 x 10-15' }] });
   assert.equal(seen.question, 'hamstrings?');
+  _setAsker(async () => ({ out: { answer: 'Abs.', picks: [{ name: 'Dead Bug, Russian Twist', why: '3 x 12' }] }, usage: null }));
+  const split = await (await post(e, `lift/${CODE}/ask`, { question: 'abs?', more: ['Dead Bug'] })).json();
+  assert.deepEqual(split.picks.map((p) => p.name), ['Dead Bug', 'Russian Twist']);
   assert.ok([...e.HUB_KV.m.keys()].some((k) => k.startsWith('lift-ask:usage:')));
 
   assert.equal((await post(e, `lift/${CODE}/ask`, { question: '' })).status, 400);

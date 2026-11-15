@@ -52,7 +52,7 @@ export const SYSTEM = [
   'Where he trains is his call: when he says home, travel, a hotel, no equipment or only some kit, keep to what he says he has and never assume gym equipment.',
   'Answer his question in two to four short sentences, in plain words, in the language he asked in.',
   'When he asks for a routine, a workout or a session, fill routine: a short name, four to eight exercises in the order to do them, sets, and a rep range (lo and hi) or seconds for holds. Leave picks empty then.',
-  'Otherwise routine is null and you give two to six exercises as picks, best first. Each pick gets one short line: why it fits, and a starting point such as "3 x 8-12".',
+  'Otherwise routine is null and you give two to six exercises as picks, best first. Each pick is one single exercise, never a list of several. Each pick gets one short line: why it fits, and a starting point such as "3 x 8-12".',
   'Use the exercise name exactly as written in his library, or in the more list, when a fitting one is there. Only when none fits, use the common name for it (for example "Hollow Body Hold"), with its muscle and equipment.',
   'Use what he did in the last four weeks and his routines: when he asks what to add, prefer exercises that fill a gap, and do not suggest one he already does a lot unless he asks about it.',
   'If he mentions pain or an injury, keep to gentle, well-known options and say in one sentence that a physio should look at pain that stays. No diagnosis.',
@@ -105,16 +105,29 @@ export function cleanRoutine(r) {
   return items.length ? { name: str(r.name, 40) || 'Routine', items: items.slice(0, 10) } : null;
 }
 
-/* Pure: Claude's answer -> what the phone shows. Empty picks go, names are not repeated. */
-export function cleanAnswer(out) {
+/* Pure: one pick name -> the exercises in it. "Side Plank, Ab Wheel" is two picks: Paul skipped
+ * bundled lists and added single ones (lessons, 2026-11-15). A name he knows stays whole, and so
+ * does one with a one-word part he does not know ("Rowing, Stationary"). */
+export function splitPick(name, known = new Set()) {
+  if (known.has(name.toLowerCase())) return [name];
+  const parts = name.split(/\s*(?:[,;]|\s\+\s)\s*/).filter(Boolean);
+  if (parts.length < 2) return [name];
+  return parts.every((p) => known.has(p.toLowerCase()) || p.split(' ').length > 1) ? parts : [name];
+}
+
+/* Pure: Claude's answer -> what the phone shows. Empty picks go, bundles split, names are not repeated.
+ * known = his library and the more list, lower case. */
+export function cleanAnswer(out, known) {
   const answer = str(out && out.answer, 700);
   const seen = new Set();
   const picks = [];
   for (const p of (out && out.picks) || []) {
-    const name = str(p && p.name, 80);
-    if (!name || seen.has(name.toLowerCase())) continue;
-    seen.add(name.toLowerCase());
-    picks.push({ name, why: str(p && p.why, 160) });
+    const why = str(p && p.why, 160);
+    for (const name of splitPick(str(p && p.name, 80), known)) {
+      if (!name || seen.has(name.toLowerCase())) continue;
+      seen.add(name.toLowerCase());
+      picks.push({ name, why });
+    }
   }
   const routine = cleanRoutine(out && out.routine);
   return { answer, picks: picks.slice(0, 6), ...(routine ? { routine } : {}) };
@@ -170,7 +183,7 @@ export async function handleLiftAsk(request, env, json, now = Date.now()) {
     return json({ error: 'could not answer' }, request, 502);
   }
   if (got.usage) await bumpUsage(env, dayOf(now).slice(0, 7), got.usage, 'lift-ask').catch(() => {});
-  const out = cleanAnswer(got.out);
+  const out = cleanAnswer(got.out, new Set([...input.library, ...input.more].map((n) => n.toLowerCase())));
   if (!out.answer && !out.picks.length && !out.routine) return json({ error: 'no answer' }, request, 502);
   return json(out, request);
 }
