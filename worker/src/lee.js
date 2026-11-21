@@ -60,13 +60,18 @@ export const SYSTEM = [
   '- "title": who sent it or its name ("Sunshine Electric", "PreserVision AREDS 2"). Empty when there is none.',
   '- "facts": at most two of the facts that matter most, each a short label and a very short value he can read at a glance: {"label": "Debe", "value": "$84.12"}, {"label": "Pagar antes del", "value": "8 dic"}, {"label": "Tomar", "value": "2 al día"}, {"label": "Vence", "value": "3 mar"}. Value at most 10 characters. None when nothing stands out or you are not sure.',
   '- "alert": true only when it could be a scam or something urgent and risky.',
+  '- "retake": when he has to take the photo again to read what matters, the one main fix: "closer" (the print is too small or far away), "back" (too close, the page does not fit), "light" (too dark or a glare on it), "cut" (part of the page is cut off), "flip" (upside down or the wrong side), "steady" (blurry from a moving hand). "none" whenever you could read what matters (you filled "facts"), even if the photo was dark or a corner is missing: then a short tip at the end of "say" is enough. His screen then shows a big button to take it again, so "say" still explains exactly how, in one or two sentences.',
 ].join('\n');
+
+/* Why a photo has to be taken again; the page has a short tip for each. */
+export const RETAKE = ['none', 'closer', 'back', 'light', 'cut', 'flip', 'steady'];
 
 const Answer = z.object({
   kind: z.string(),
   title: z.string(),
   facts: z.array(z.object({ label: z.string(), value: z.string() })),
   alert: z.boolean(),
+  retake: z.enum(RETAKE),
   say: z.string(),
 });
 
@@ -129,7 +134,27 @@ export function cleanAnswer(out) {
     .map((f) => ({ label: str(f && f.label, 24), value: str(f && f.value, 12) }))
     .filter((f) => f.label && f.value)
     .slice(0, 2);
-  return { say, kind: str(out.kind, 40), title: str(out.title, 60), facts, alert: out.alert === true };
+  const retake = RETAKE.includes(out.retake) ? out.retake : 'none';
+  return { say, kind: str(out.kind, 40), title: str(out.title, 60), facts, alert: out.alert === true, retake };
+}
+
+/* Pure, and also sent to the page as source: the best Spanish voice on his iPhone. A Latin
+ * American accent first (he is from Ecuador; Spain sounds foreign to him), then the quality
+ * Apple lets you download (premium > enhanced > the small default). The novelty voices
+ * (Eloquence: Eddy, Flo, Abuelo...) only when nothing else is there. */
+export function pickVoice(voices) {
+  let best = null, top = -1;
+  for (const v of voices || []) {
+    const lang = String(v.lang || '').replace('_', '-');
+    if (!/^es(-|$)/i.test(lang)) continue;
+    const id = String(v.voiceURI || '') + ' ' + String(v.name || '');
+    const odd = /eloquence|novelty/i.test(id);
+    const quality = odd ? 0 : /premium/i.test(id) ? 3 : /enhanced|mejorad/i.test(id) ? 2 : 1;
+    const latin = !/^es-ES/i.test(lang) ? 1 : 0;
+    const score = (odd ? 0 : 100) + latin * 50 + quality * 10 + (/^es-US/i.test(lang) ? 2 : /^es-(MX|419)/i.test(lang) ? 1 : 0);
+    if (score > top) { top = score; best = v; }
+  }
+  return best;
 }
 
 export async function readAloud(env, input) {
@@ -290,6 +315,12 @@ export const PAGE = `<!doctype html>
   .fact .l { font-size: 22px; color: var(--soft); }
   .fact .v { font-size: clamp(30px, 9.4vw, 40px); font-weight: 700; line-height: 1; color: var(--amber); white-space: nowrap; letter-spacing: -.01em; }
   .facts.small .fact .v { font-size: clamp(26px, 8.2vw, 32px); white-space: normal; }
+  /* a photo to take again: one tip card in the facts' place */
+  .tip { margin-top: 22px; background: var(--card); border-radius: 24px; padding: 16px 18px 18px; display: flex; align-items: center; gap: 16px; }
+  .tip svg { width: 52px; height: 52px; color: var(--amber); }
+  .tip .l { font-size: 22px; color: var(--soft); }
+  .tip .v { font-size: clamp(28px, 8.6vw, 36px); font-weight: 700; line-height: 1.1; color: var(--bright); }
+  .pill.amber { background: var(--amber); color: var(--on-amber); box-shadow: none; }
   .read { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 22px -6px; padding: 0 6px; -webkit-overflow-scrolling: touch;
     mask-image: linear-gradient(#000 calc(100% - 28px), transparent); -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
   .read p { margin: 0 0 14px; font-size: 30px; line-height: 1.35; color: var(--dim); transition: color var(--move) var(--ease); cursor: pointer; }
@@ -365,6 +396,10 @@ export const PAGE = `<!doctype html>
     </button>
   </div>
   <div class="facts" id="facts"></div>
+  <div class="tip" id="tip" hidden>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAMERA}</svg>
+    <div><div class="l">Para la otra foto</div><div class="v" id="tipText"></div></div>
+  </div>
   <div class="read" id="read" aria-live="polite"></div>
   <div class="duo" id="duo">
     <button class="pill" id="play" type="button">
@@ -374,6 +409,10 @@ export const PAGE = `<!doctype html>
     <button class="pill solid" data-ask type="button" hidden>
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true">${MIC}</svg>
       <span>Preguntar</span>
+    </button>
+    <button class="pill amber" id="retake" type="button" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CAMERA}</svg>
+      <span>Otra foto</span>
     </button>
   </div>
 </section>
@@ -391,6 +430,14 @@ export const PAGE = `<!doctype html>
     pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
     play: '<path d="M7 4.5v15l12-7.5z"/>',
     again: '<path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4"/>',
+  };
+  const TIPS = {
+    closer: 'Acerque el teléfono',
+    back: 'Aleje un poco el teléfono',
+    light: 'Busque más luz',
+    cut: 'Que se vea todo el papel',
+    flip: 'Dé vuelta el papel',
+    steady: 'Sostenga quieto el teléfono',
   };
   const WARN = '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4M12 17.5v.01"/></svg>';
 
@@ -414,10 +461,11 @@ export const PAGE = `<!doctype html>
   setInterval(tick, 15000);
 
   /* speech: one utterance per sentence, so the lit line follows the voice */
-  const voice = () => {
-    const vs = synth ? synth.getVoices().filter((v) => /^es/i.test(v.lang)) : [];
-    return vs.find((v) => /es[-_]US/i.test(v.lang)) || vs.find((v) => /es[-_](MX|419)/i.test(v.lang)) || vs[0] || null;
-  };
+  const pickVoice = ${pickVoice.toString()};
+  let chosen = null;
+  const voice = () => chosen || (chosen = synth ? pickVoice(synth.getVoices()) : null);
+  // Safari fills the list late, and again after a voice is downloaded
+  if (synth && 'onvoiceschanged' in synth) synth.onvoiceschanged = () => { chosen = null; };
   function utter(text) {
     const u = new SpeechSynthesisUtterance(text);
     const v = voice();
@@ -497,6 +545,17 @@ export const PAGE = `<!doctype html>
     facts.hidden = !facts.children.length;
     facts.classList.toggle('one', facts.children.length === 1);
     facts.classList.toggle('small', (a.facts || []).some((f) => f.value.length > (facts.children.length === 1 ? 12 : 6)));
+    // a photo to take again: the tip card, and the big button takes Preguntar's place
+    // only when nothing that matters came through: read facts always win
+    const tip = (a.facts || []).length ? '' : TIPS[a.retake] || '';
+    $('tip').hidden = !tip;
+    $('tipText').textContent = tip;
+    if (tip) facts.hidden = true;
+    $('retake').hidden = !tip;
+    $('again').hidden = !!tip; // one camera button is enough
+    const duoAsk = $('duo').querySelector('[data-ask]');
+    duoAsk.hidden = !Rec || !!tip;
+    $('duo').classList.toggle('single', [...$('duo').children].filter((b) => !b.hidden).length < 2);
     lines = sentences(a.say);
     const read = $('read');
     read.innerHTML = '';
@@ -556,6 +615,7 @@ export const PAGE = `<!doctype html>
   function takePhoto() { unlock(); hush(); $('file').value = ''; $('file').click(); }
   $('leer').addEventListener('click', takePhoto);
   $('again').addEventListener('click', takePhoto);
+  $('retake').addEventListener('click', takePhoto);
   $('file').addEventListener('change', async () => {
     const f = $('file').files && $('file').files[0];
     if (!f) return;
@@ -601,7 +661,6 @@ export const PAGE = `<!doctype html>
   }
 
   setState('done');
-  if (synth && synth.onvoiceschanged !== undefined) synth.onvoiceschanged = () => {};
 })();
 </script>
 </body>

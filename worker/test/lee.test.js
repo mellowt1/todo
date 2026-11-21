@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { _setLeeReader, cleanInput, toMessages, speakable, cleanAnswer, DAY_CAP } from '../src/lee.js';
+import { _setLeeReader, cleanInput, toMessages, speakable, cleanAnswer, pickVoice, DAY_CAP } from '../src/lee.js';
 
 const CODE = 'leeleelee2345678';
 const memKV = () => { const m = new Map(); return { m, async get(k, t) { if (!m.has(k)) return null; return t === 'json' ? JSON.parse(m.get(k)) : m.get(k); }, async put(k, v) { m.set(k, v); } }; };
@@ -43,9 +43,26 @@ test('speakable: markdown out', () => {
 
 test('cleanAnswer: two facts at most, empty ones dropped, no say is no answer', () => {
   const a = cleanAnswer({ say: '**Hola.**', kind: ' Medicina ', title: '', facts: [{ label: 'Tomar', value: '2 al día' }, { label: '', value: 'x' }, { label: 'Vence', value: '3 mar' }, { label: 'Más', value: '1' }], alert: 'yes' });
-  assert.deepEqual(a, { say: 'Hola.', kind: 'Medicina', title: '', facts: [{ label: 'Tomar', value: '2 al día' }, { label: 'Vence', value: '3 mar' }], alert: false });
+  assert.deepEqual(a, { say: 'Hola.', kind: 'Medicina', title: '', facts: [{ label: 'Tomar', value: '2 al día' }, { label: 'Vence', value: '3 mar' }], alert: false, retake: 'none' });
+  assert.equal(cleanAnswer({ say: 'Más luz.', retake: 'light' }).retake, 'light');
+  assert.equal(cleanAnswer({ say: 'x', retake: 'zoom' }).retake, 'none');
   assert.equal(cleanAnswer({ say: '  ' }), null);
   assert.equal(cleanAnswer(null), null);
+});
+
+test('pickVoice: Latin American first, then the downloaded quality, novelty voices last', () => {
+  const v = (name, lang, voiceURI) => ({ name, lang, voiceURI });
+  const spain = v('Mónica (premium)', 'es-ES', 'com.apple.voice.premium.es-ES.Monica');
+  const small = v('Paulina', 'es-MX', 'com.apple.voice.compact.es-MX.Paulina');
+  const good = v('Paulina (mejorada)', 'es-MX', 'com.apple.voice.enhanced.es-MX.Paulina');
+  const grandpa = v('Abuelo', 'es-MX', 'com.apple.eloquence.es-MX.Grandpa');
+  const en = v('Samantha', 'en-US', 'com.apple.voice.compact.en-US.Samantha');
+  assert.equal(pickVoice([en, spain, small, good, grandpa]), good);
+  assert.equal(pickVoice([en, spain, small, grandpa]), small);
+  assert.equal(pickVoice([en, spain, grandpa]), spain);
+  assert.equal(pickVoice([en, grandpa]), grandpa);
+  assert.equal(pickVoice([en]), null);
+  assert.equal(pickVoice(undefined), null);
 });
 
 test('the route: wrong code is a 404, the answer comes back, usage counted, no photo kept', async () => {
@@ -56,7 +73,7 @@ test('the route: wrong code is a 404, the answer comes back, usage counted, no p
   _setLeeReader(async (_e, input) => { seen = input; return { answer: cleanAnswer({ say: 'Es una carta del banco.', kind: 'Carta del banco', title: 'Chase', facts: [{ label: 'Debe', value: '$12.00' }], alert: false }), usage: { model: 'claude-opus-5-5', input: 10, output: 5, cacheRead: 0, cacheWrite: 0 } }; });
   const r = await post(e, `lee/${CODE}`, { image: IMG });
   assert.equal(r.status, 200);
-  assert.deepEqual(await r.json(), { say: 'Es una carta del banco.', kind: 'Carta del banco', title: 'Chase', facts: [{ label: 'Debe', value: '$12.00' }], alert: false });
+  assert.deepEqual(await r.json(), { say: 'Es una carta del banco.', kind: 'Carta del banco', title: 'Chase', facts: [{ label: 'Debe', value: '$12.00' }], alert: false, retake: 'none' });
   assert.equal(seen.image.data, IMG.data);
   const keys = [...e.HUB_KV.m.keys()];
   assert.ok(keys.some((k) => k.startsWith('lee:usage:')));
@@ -87,6 +104,8 @@ test('the page: served only on the right code, icon is a PNG', async () => {
   const html = await page.text();
   assert.match(html, /<html lang="es">/);
   assert.match(html, /const NAME = '';/);
+  assert.match(html, /const pickVoice = function pickVoice\(voices\)/);
+  assert.match(html, /id="retake"/);
   const named = await (await get(env({ LEE_NAME: 'Ana<script>' }), `lee/${CODE}`)).text();
   assert.match(named, /const NAME = 'Anascript';/);
   assert.equal((await get(e, 'lee/xxxxxxxxxxxxxxxx')).status, 404);
