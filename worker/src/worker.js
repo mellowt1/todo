@@ -223,6 +223,7 @@ import { cleaningCron } from './cleaning.js';
 import { handleTidy } from './tidy.js';
 import { handleTodoDay, handleTodoDayAck } from './dayplan.js';
 import { handleTalk } from './talk.js';
+import { handleLee, leePage } from './lee.js';
 import { handleLessons, handleLesson, weekLessons } from './lessons.js';
 import { handleLift, handleLiftDay, liftForMorning } from './lift.js';
 import { handleDoor, doorCron } from './door.js';
@@ -466,6 +467,7 @@ const MODULES = {
   apply: (request, env, rest) => handleApply(request, env, rest, json),
   tidy: (request, env, rest) => handleTidy(request, env, rest, json),
   talk: (request, env, rest) => handleTalk(request, env, rest, json),
+  lee: (request, env, rest) => handleLee(request, env, rest, json),
   lessons: (request, env, rest) => handleLessons(request, env, rest, json),
   energy: (request, env, rest) => handleEnergy(request, env, rest, json),
   waiting: (request, env, rest) => handleWaiting(request, env, rest, json),
@@ -488,6 +490,7 @@ export default {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(request) });
     const url = new URL(request.url);
     const parts = url.pathname.split('/').filter(Boolean);
+    if (parts[0] === 'lee') return leePage(request, env, parts); // Leer, the reading helper page (src/lee.js)
     if (parts[0] !== 'api' || !MODULES[parts[1]]) return json({ error: 'not found' }, request, 404);
     try {
       return await MODULES[parts[1]](request, env, parts.slice(2), url, ctx);

@@ -28,6 +28,7 @@ export const FEATURES = {
   desk: { label: 'Claude answers', was: OPUS },
   apply: { label: 'Applications', was: OPUS },
   talk: { label: 'Talk points', was: OPUS },
+  lee: { label: 'Leer (reading)', was: OPUS },
   mixtape: { label: 'Playlists', was: OPUS },
   'lift-ask': { label: 'Lift', was: OPUS },
   energy: { label: 'Energy', was: HAIKU },

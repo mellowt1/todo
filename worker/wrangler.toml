@@ -70,6 +70,8 @@ dead_letter_queue = "hub-events-dlq"
 #   HUB_SECRET_DEFENCE_DIGEST  Hub: the defence-digest GitHub Action posts typed events with it
 #   HUB_SECRET_DAY       Hub: Day on the Mac posts dinner.away / dinner.back and reads GET /api/hub/config/day
 #   INTAKE_PEOPLE       Intake: a few lines saying who mom, dad, lucho, nick, derreck and olivia are (optional)
+#   LEE_CODE            Leer: the 16 character code in the reading helper link (/lee/:code, src/lee.js), its own
+#   LEE_NAME            Leer: the first name the page greets (optional)
 
 # Two schedules (src/worker.js). "23 * * * *": heartbeats, backups and the status line, once an hour
 # as before. "*/15 * * * *": the Sunday reset, New date wake-ups and the once-only jobs. One list
