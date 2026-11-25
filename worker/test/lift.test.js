@@ -142,3 +142,73 @@ test('route: code, methods, backup', async () => {
   const back = await (await call(e, CODE + '/backup')).json();
   assert.deepEqual(back.data, { app: 'lift', workouts: [{ id: 'z' }] });
 });
+
+// The backup guard (2026-11-25): an empty phone must not overwrite the real backup.
+const post = (e, body, query = '') => handleLift(new Request('https://x/api/lift/' + CODE + query, { method: 'POST', body: JSON.stringify(body) }), e, [CODE], json, SUN);
+const bk = (n, tag = 'x') => ({ app: 'lift', workouts: Array.from({ length: n }, (_, i) => ({ id: tag + i })) });
+const slot = (e, k) => { const v = e.HUB_KV.m.get(k); return v === undefined ? null : JSON.parse(v).data; };
+
+test('backup guard: fewer workouts than the stored backup is refused with 409, the backup untouched', async () => {
+  const e = env();
+  assert.equal((await post(e, { summary: summary([]), backup: bk(3) })).status, 200);
+  const before = e.HUB_KV.m.get('lift:backup');
+  for (const small of [bk(2), bk(0), { app: 'lift' }, { app: 'lift', workouts: 'none' }]) {
+    const r = await post(e, { summary: summary([]), backup: small });
+    assert.equal(r.status, 409);
+    assert.deepEqual(await r.json(), { error: 'smaller_backup', stored: 3, sent: Array.isArray(small.workouts) ? small.workouts.length : 0 });
+  }
+  assert.equal(e.HUB_KV.m.get('lift:backup'), before, 'the real backup is still there, byte for byte');
+  assert.equal(e.HUB_KV.m.has('lift:backup:prev'), false, 'nothing was replaced, so nothing moved to prev');
+  assert.deepEqual((await (await call(e, CODE + '/backup')).json()).data, bk(3));
+});
+
+test('backup guard: equal or larger backups go through as before, the one before kept in :prev', async () => {
+  const e = env();
+  const first = await post(e, { summary: summary([]), backup: bk(2, 'a') });
+  assert.equal(first.status, 200);
+  assert.equal((await first.json()).ok, true);
+  assert.equal(e.HUB_KV.m.has('lift:backup:prev'), false, 'the first backup replaces nothing');
+  assert.equal((await post(e, { summary: summary([]), backup: bk(2, 'b') })).status, 200, 'equal');
+  assert.deepEqual(slot(e, 'lift:backup'), bk(2, 'b'));
+  assert.deepEqual(slot(e, 'lift:backup:prev'), bk(2, 'a'));
+  assert.equal((await post(e, { summary: summary([]), backup: bk(5, 'c') })).status, 200, 'larger');
+  assert.deepEqual(slot(e, 'lift:backup'), bk(5, 'c'));
+  assert.deepEqual(slot(e, 'lift:backup:prev'), bk(2, 'b'));
+  // A post with no backup at all (a plain summary) changes neither slot.
+  assert.equal((await post(e, { summary: summary([]) })).status, 200);
+  assert.deepEqual(slot(e, 'lift:backup'), bk(5, 'c'));
+  assert.deepEqual(slot(e, 'lift:backup:prev'), bk(2, 'b'));
+});
+
+test('backup guard: force replaces a larger backup, and the larger one is kept in :prev', async () => {
+  const e = env();
+  await post(e, { summary: summary([]), backup: bk(4, 'real') });
+  assert.equal((await post(e, { summary: summary([]), backup: bk(1, 'new') }, '?force=0')).status, 409);
+  const r = await post(e, { summary: summary([]), backup: bk(1, 'new') }, '?force=1');
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).ok, true);
+  assert.deepEqual(slot(e, 'lift:backup'), bk(1, 'new'));
+  assert.deepEqual(slot(e, 'lift:backup:prev'), bk(4, 'real'), 'the real one can still be had back');
+  // force: true in the body works the same.
+  await post(e, { summary: summary([]), backup: bk(6, 'big') });
+  assert.equal((await post(e, { summary: summary([]), backup: bk(0), force: true })).status, 200);
+  assert.deepEqual(slot(e, 'lift:backup:prev'), bk(6, 'big'));
+});
+
+test('backup guard: a refused backup still saves the summary, pays Strength and writes no expiry', async () => {
+  const e = env();
+  const puts = [];
+  const put = e.HUB_KV.put;
+  e.HUB_KV.put = async (k, v, opts) => { puts.push([k, opts]); return put(k, v); };
+  await post(e, { summary: summary([]), backup: bk(3) });
+  const r = await post(e, { summary: summary([w('y', 'Shoulders', SUN - DAY)]), backup: bk(0) });
+  assert.equal(r.status, 409);
+  assert.deepEqual((await (await call(e, CODE)).json()).summary.workouts.map((x) => x.id), ['y']);
+  assert.equal((await readBoard(e, SUN)).skills.find((x) => x.id === 'strength').xp, 1000);
+  await post(e, { summary: summary([]), backup: bk(3, 'z') });
+  assert.deepEqual(puts.filter(([k]) => k.startsWith('lift:backup')), [['lift:backup', undefined], ['lift:backup:prev', undefined], ['lift:backup', undefined]], 'same rule as the main slot: no expiry');
+  // An unreadable stored backup counts as empty and is replaced (and kept in :prev as it was).
+  e.HUB_KV.m.set('lift:backup', 'not json');
+  assert.equal((await post(e, { summary: summary([]), backup: bk(1) })).status, 200);
+  assert.equal(e.HUB_KV.m.get('lift:backup:prev'), 'not json');
+});

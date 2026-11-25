@@ -5,6 +5,9 @@
  * the phone's latest backup.
  *
  *   POST /api/lift/:code         <- { summary, backup? }  -> { ok, xp, feed }
+ *                                 a backup with fewer workouts than the one kept is refused:
+ *                                 409 { error: "smaller_backup", stored, sent }, unless ?force=1
+ *                                 (or force: true in the body)
  *   GET  /api/lift/:code         -> { summary, at, backupAt, backupSize }
  *   GET  /api/lift/:code/backup  -> the backup as the phone sent it
  *   POST /api/lift/:code/ask     -> Claude suggests exercises (src/lift-ask.js)
@@ -19,7 +22,8 @@
  *   workouts: [{ id, name, start, end, volume, sets, prs }]         newest first, at most 500
  * }
  * A gym day also puts a task in the to-do's Today, ticked by that day's workout (src/gym.js).
- * KV: lift:state { summary, at }, lift:backup (the phone's export, at most 4 MB), lift:fed:<id> (30 days).
+ * KV: lift:state { summary, at }, lift:backup (the phone's export, at most 4 MB), lift:backup:prev
+ * (the backup the last one replaced), lift:fed:<id> (30 days).
  * The code is the to-do's (TODO_CODE), as for Morning and Hiscores. */
 
 import { safeEqual, bearer, CODE } from './todo.js';
@@ -32,6 +36,7 @@ import { gymCron } from './gym.js';
 
 const STATE = 'lift:state';
 const BACKUP = 'lift:backup';
+const BACKUP_PREV = 'lift:backup:prev';
 const MAX_BODY = 4 * 1024 * 1024;
 const DAY = 86400000;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -92,12 +97,30 @@ export function feedLine(w) {
   return bits.join(' · ');
 }
 
-export async function saveLift(env, body, now = Date.now()) {
+/* Pure: how many workouts a backup holds (the phone's export has them in `workouts`). */
+export function backupCount(data) {
+  return data && typeof data === 'object' && Array.isArray(data.workouts) ? data.workouts.length : 0;
+}
+
+/* The backup guard (2026-11-25): one slot, so an empty phone would overwrite the real backup.
+ * A backup with fewer workouts than the one kept is refused ({ smaller: { stored, sent } }) unless
+ * `force`; the summary is still saved, so Morning, Strength and the gym task stay right. Whenever a
+ * backup is replaced, the one before it stays in lift:backup:prev (no expiry, like the main slot). */
+export async function saveLift(env, body, now = Date.now(), force = false) {
   const summary = cleanSummary(body && body.summary);
   if (summary.error) return summary;
   await env.HUB_KV.put(STATE, JSON.stringify({ summary, at: new Date(now).toISOString() }));
+  let smaller = null;
   if (body.backup && typeof body.backup === 'object') {
-    await env.HUB_KV.put(BACKUP, JSON.stringify({ at: new Date(now).toISOString(), data: body.backup }));
+    const raw = await env.HUB_KV.get(BACKUP);
+    let stored = 0;
+    try { stored = raw ? backupCount(JSON.parse(raw).data) : 0; } catch (e) { /* an unreadable backup counts as empty */ }
+    const sent = backupCount(body.backup);
+    if (sent < stored && !force) smaller = { stored, sent };
+    else {
+      if (raw) await env.HUB_KV.put(BACKUP_PREV, raw);
+      await env.HUB_KV.put(BACKUP, JSON.stringify({ at: new Date(now).toISOString(), data: body.backup }));
+    }
   }
   const xp = await grant(env, strengthRows(summary.workouts));
   // The feed hears about a workout once, and only a recent one: an import of old history stays quiet.
@@ -113,7 +136,7 @@ export async function saveLift(env, body, now = Date.now()) {
   }
   // Today's gym task in the to-do (src/gym.js): made, or ticked by the workout just sent.
   const gym = await gymCron(env, now).catch((e) => ({ error: String(e && e.message) }));
-  return { xp, feed, gym: gym.gym || [] };
+  return { xp, feed, gym: gym.gym || [], ...(smaller ? { smaller } : {}) };
 }
 
 /* The next gym day as of now. The phone's answer holds until that day has passed; after that
@@ -204,7 +227,9 @@ export async function handleLift(request, env, rest, json, now = Date.now()) {
   if (text.length > MAX_BODY) return json({ error: 'too large' }, request, 413);
   let body;
   try { body = JSON.parse(text); } catch (e) { return json({ error: 'bad json' }, request, 400); }
-  const out = await saveLift(env, body, now);
+  const force = new URL(request.url).searchParams.get('force') === '1' || (!!body && body.force === true);
+  const out = await saveLift(env, body, now, force);
   if (out.error) return json({ error: out.error }, request, 400);
+  if (out.smaller) return json({ error: 'smaller_backup', stored: out.smaller.stored, sent: out.smaller.sent }, request, 409);
   return json({ ok: true, ...out }, request);
 }
