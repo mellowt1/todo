@@ -49,6 +49,39 @@
     ? apiParam
     : isLocal ? 'http://localhost:8787' : 'https://paul-hub.paul-o-a04.workers.dev').replace(/\/+$/, '');
   const desk = matchMedia('(min-width: 900px)');
+
+  /* Every request to the hub goes through hub() and is given up after a set wait (2026-11-26; the
+   * list sync had this since 2026-11-25). A request the network never answers (a dead connection,
+   * iOS freezing the page mid-send) used to wait for good, with its sheet on "Loading" or its
+   * button off. Now it ends as a failed request does: it rejects with a TypeError, as fetch does
+   * when the connection drops, so each caller's own failure path runs. The wait covers reading
+   * the answer too, so what comes back has its body in hand: ok, status and json() only.
+   * An AbortController, not AbortSignal.timeout(), which older iPhones do not have.
+   *   HUB_WAIT     the hub answers from its own storage.
+   *   TIDY_WAIT    Tidy: after this the task stays as typed, however late Claude answers.
+   *   OUT_WAIT     the hub asks Spotify first; its own limits there (8 or 10 s a call) add up to
+   *                about 43 s at worst (Play), 26 s (his playlists), 16 s (reading a link).
+   *   CLAUDE_WAIT  the hub waits for Claude (Desk, Intake, a letter's choice, the energy guesses,
+   *                a new playlist): one full try on its side is 120 s (worker/src/intake.js). */
+  const HUB_WAIT = 15000;
+  const TIDY_WAIT = 20000;
+  const OUT_WAIT = 45000;
+  const CLAUDE_WAIT = 130000;
+  async function hub(url, init, wait = HUB_WAIT) {
+    const stop = new AbortController();
+    let late = false;
+    const timer = setTimeout(() => { late = true; stop.abort(); }, wait);
+    try {
+      const r = await fetch(url, Object.assign({}, init, { signal: stop.signal }));
+      const body = await r.text();
+      return { ok: r.ok, status: r.status, json: async () => JSON.parse(body) };
+    } catch (e) {
+      // Shown as it is where a caller shows the hub's own words (Restless, Music, Waiting on).
+      throw late ? new TypeError('No answer from the hub. Try again.') : e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
   /* ---------- Motion (the tokens live in app.css) ---------- */
@@ -361,7 +394,7 @@
   const MINS_WORDS = { 15: '15 min', 30: '30 min', 60: '1 h', 120: '2 h+' };
   function addRestless(text) {
     if (!navigator.onLine) { toast('Not added: the Restless list needs a connection.'); return null; }
-    fetch(API + '/api/restless/' + code + '/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, source: 'todo' }) })
+    hub(API + '/api/restless/' + code + '/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, source: 'todo' }) })
       .then(async (r) => {
         const d = await r.json().catch(() => null);
         if (!r.ok || !d || !d.item) throw new Error((d && d.error) || 'status ' + r.status);
@@ -433,7 +466,7 @@
     if (!navigator.onLine) return;
     const from = items[id] ? items[id].section : null;
     try {
-      const r = await fetch(API + '/api/tidy/' + code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: typed }) });
+      const r = await hub(API + '/api/tidy/' + code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: typed }) }, TIDY_WAIT);
       const d = r.ok ? await r.json() : null;
       const it = items[id];
       if (!edit && d && (d.kind === 'ask' || d.kind === 'write') && it && !it.done && it.text === typed) return toDesk(id, typed, d.kind);
@@ -510,7 +543,7 @@
   // Also Intake (an edit or a delete of a task read from a letter) and "Keep as a task" (2026-10-19).
   function report(app, kind, before, after, note) {
     if (!navigator.onLine || !before) return;
-    fetch(API + '/api/lessons/' + code + '/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app, kind, before, after, ...(note ? { note } : {}) }) }).catch(() => {});
+    hub(API + '/api/lessons/' + code + '/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ app, kind, before, after, ...(note ? { note } : {}) }) }).catch(() => {});
   }
 
   function markDone(id) {
@@ -581,23 +614,15 @@
     if (!navigator.onLine) setNet('offline');
   }
 
-  /* One list request, given up after SYNC_WAIT (2026-11-25). A request the network never answers
-   * (a dead connection, iOS freezing the page mid-send) used to leave flush or poll waiting for
-   * good: the pill stayed on "Syncing" and nothing was sent again. Now it ends as any failed
-   * request does: the changes stay in the queue and the next poll sends them again, which is safe
-   * because the Worker takes the same op twice as once. The wait covers reading the answer too.
-   * An AbortController, not AbortSignal.timeout(), which older iPhones do not have. */
-  const SYNC_WAIT = 15000;
+  /* One list request, given up after HUB_WAIT (2026-11-25; hub() above). A request the network
+   * never answers used to leave flush or poll waiting for good: the pill stayed on "Syncing" and
+   * nothing was sent again. Now it ends as any failed request does: the changes stay in the queue
+   * and the next poll sends them again, which is safe because the Worker takes the same op twice
+   * as once. */
   async function askHub(url, init) {
-    const stop = new AbortController();
-    const timer = setTimeout(() => stop.abort(), SYNC_WAIT);
-    try {
-      const r = await fetch(url, Object.assign({}, init, { signal: stop.signal }));
-      const d = await r.json().catch(() => null);
-      return { r, d };
-    } finally {
-      clearTimeout(timer);
-    }
+    const r = await hub(url, init);
+    const d = await r.json().catch(() => null);
+    return { r, d };
   }
 
   function refused(status, body) {
@@ -882,7 +907,7 @@
   function loadLevels() {
     if (levelsAsked || !navigator.onLine) return;
     levelsAsked = true;
-    fetch(API + '/api/hiscores/' + code).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    hub(API + '/api/hiscores/' + code).then((r) => (r.ok ? r.json() : null)).then((d) => {
       if (!d || !Array.isArray(d.skills)) return;
       levels = {};
       for (const s of d.skills) if (s && s.id) levels[s.id] = s.level;
@@ -2768,7 +2793,7 @@
 
   async function loadCards() {
     try {
-      const r = await fetch(API + '/api/intake/' + code + '/cards', { cache: 'no-store' });
+      const r = await hub(API + '/api/intake/' + code + '/cards', { cache: 'no-store' });
       const d = r.ok ? await r.json() : null;
       if (!d || !Array.isArray(d.tasks)) return;
       cardIds = new Set(d.tasks);
@@ -2792,7 +2817,7 @@
     openSheet($('card'), 0, list.contains(a) ? a : desk.matches ? row : null);
     $('cardClose').focus({ preventScroll: true });
     try {
-      const r = await fetch(API + '/api/intake/' + code + '/card/' + id, { cache: 'no-store' });
+      const r = await hub(API + '/api/intake/' + code + '/card/' + id, { cache: 'no-store' });
       const d = await r.json().catch(() => null);
       if (cardId !== id) return;
       if (r.status === 404) { closeCard(() => openEdit(id)); return; } // no card after all
@@ -2888,7 +2913,8 @@
 
   async function cardPost(payload) {
     const id = cardId;
-    const r = await fetch(API + '/api/intake/' + code + '/card/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    // A choice has Claude word the next step; the rest only writes.
+    const r = await hub(API + '/api/intake/' + code + '/card/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }, 'choose' in payload ? CLAUDE_WAIT : HUB_WAIT);
     const d = await r.json().catch(() => null);
     if (!r.ok || !d || !d.card) throw new Error((d && d.error) || 'status ' + r.status);
     if (cardId === id) { card = d.card; renderCard(); }
@@ -2897,7 +2923,7 @@
   // Undo of a choice: the letter's task opens again and the next step goes (any of the two ids works).
   async function unchoose(id) {
     try {
-      const r = await fetch(API + '/api/intake/' + code + '/card/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unchoose: true }) });
+      const r = await hub(API + '/api/intake/' + code + '/card/' + id, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ unchoose: true }) });
       if (!r.ok) throw new Error('status ' + r.status);
       poll();
       say('Undone.');
@@ -3007,7 +3033,7 @@
   let skTimer = 0;
   const SKILLS = 'https://mellowt1.github.io/morning/skills/?r=';
   async function skFetch(id, post) {
-    const r = await fetch(API + '/api/skills/' + code + '/track' + (post ? '' : '/' + id), post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId: id }) } : { cache: 'no-store' });
+    const r = await hub(API + '/api/skills/' + code + '/track' + (post ? '' : '/' + id), post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ taskId: id }) } : { cache: 'no-store' });
     const d = await r.json().catch(() => null);
     if (!r.ok || !d || !('role' in d)) throw new Error((d && d.error) || 'status ' + r.status);
     return d;
@@ -3042,7 +3068,7 @@
     return top + '<div class="sk-sum"><b>Tracked · ' + n + ' requirement' + (n === 1 ? '' : 's') + '</b>' + bar + '<small>' + esc(line) + '</small></div>' + open + '</div>';
   }
   async function apFetch(id, post) {
-    const r = await fetch(API + '/api/apply/' + code + '/' + id, post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } : { cache: 'no-store' });
+    const r = await hub(API + '/api/apply/' + code + '/' + id, post ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' } : { cache: 'no-store' });
     const d = await r.json().catch(() => null);
     if (!r.ok || !d || !d.state) throw new Error((d && d.error) || 'status ' + r.status);
     return d;
@@ -3145,7 +3171,7 @@
     say(kind === 'write' ? 'Claude is writing it.' : 'Asking Claude.');
     let why = 'Claude could not answer. Kept it as a task.';
     try {
-      const r = await fetch(API + '/api/desk/' + code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: typed }) });
+      const r = await hub(API + '/api/desk/' + code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: typed }) }, CLAUDE_WAIT);
       const d = await r.json().catch(() => null);
       if (refused(r.status, d)) return showNoCode();
       if (r.status === 429) why = 'Claude is busy. Kept it as a task.';
@@ -3211,7 +3237,7 @@
   async function askAct(i, action) {
     const it = askItem;
     try {
-      const r = await fetch(API + '/api/desk/' + code + '/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id, idx: i, action }) });
+      const r = await hub(API + '/api/desk/' + code + '/act', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: it.id, idx: i, action }) });
       const d = await r.json().catch(() => null);
       if (!r.ok || !d || !d.item) throw new Error((d && d.error) || 'status ' + r.status);
       if (askItem && askItem.id === it.id) { askItem = Object.assign({}, d.item, { typed: it.typed, kind: it.kind, section: it.section }); renderAsk(); }
@@ -3302,7 +3328,7 @@
   async function loadEnergy() {
     if (energyPending) return sendEnergy();
     try {
-      const r = await fetch(API + '/api/energy/' + code, { cache: 'no-store' });
+      const r = await hub(API + '/api/energy/' + code, { cache: 'no-store' });
       if (r.ok) takeEnergy(await r.json());
     } catch (e) { /* the last known level stays */ }
     if (energy.level && !levelOn()) renderChrome(); // four hours ran out
@@ -3311,7 +3337,7 @@
     const p = energyPending;
     if (!p || !navigator.onLine) return;
     try {
-      const r = await fetch(API + '/api/energy/' + code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: p.level, source: 'todo' }) });
+      const r = await hub(API + '/api/energy/' + code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: p.level, source: 'todo' }) });
       if (!r.ok) return;
       const d = await r.json();
       if (energyPending === p) { energyPending = null; takeEnergy(d); }
@@ -3408,7 +3434,7 @@
   function closePick(after) { pickShown = null; closeSheet($('pick'), after); }
   function tellSkip(id) {
     if (!navigator.onLine) return;
-    fetch(API + '/api/energy/' + code + '/pick', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    hub(API + '/api/energy/' + code + '/pick', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ mode: 'next', skip: [id], current: id, skipped: id, source: 'todo' }) }).catch(() => {});
   }
   $('giveOne').addEventListener('click', openPick);
@@ -3665,7 +3691,7 @@
     if (!Object.values(items).some((i) => !i.done && !i.energy && !i.energyGuess)) return;
     sortAsked = true;
     try {
-      const r = await fetch(API + '/api/energy/' + code + '/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      const r = await hub(API + '/api/energy/' + code + '/suggest', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }, CLAUDE_WAIT);
       if (r.ok) { await poll(); if (sortOpen) sortStack.refresh(); } // the guesses are on the tasks now
     } catch (e) { /* they stay blank; Paul can still pick */ }
   }
@@ -3708,7 +3734,7 @@
   function doneWords(t) { return 'Done. ' + (t.dread ? 'Dreaded ' + t.dread + ', took ' : 'Took ') + minWords(t.mins) + '.'; }
 
   async function dreadPost(sub, body) {
-    const r = await fetch(API + '/api/dread/' + code + '/' + sub, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ source: 'todo' }, body)) });
+    const r = await hub(API + '/api/dread/' + code + '/' + sub, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ source: 'todo' }, body)) });
     const d = await r.json().catch(() => null);
     if (!r.ok || !d) throw new Error('status ' + r.status);
     return d;
@@ -3725,7 +3751,7 @@
   async function loadDread() {
     if (!navigator.onLine) return;
     try {
-      const r = await fetch(API + '/api/dread/' + code, { cache: 'no-store' });
+      const r = await hub(API + '/api/dread/' + code, { cache: 'no-store' });
       if (r.ok) { const d = await r.json(); takeRun(d.running); takeOffer(d.offer); }
     } catch (e) { /* the last known timer stays */ }
   }
@@ -3895,7 +3921,7 @@
   async function soundPost(sub, body) {
     const quiet = sub === 'played' || sub === 'notnow';
     // The quiet ones go as plain text, so the page may leave at once (no preflight); the hub reads JSON.
-    const r = await fetch(API + '/api/soundtrack/' + code + '/' + sub, { method: 'POST', headers: { 'Content-Type': quiet ? 'text/plain' : 'application/json' }, body: JSON.stringify(body), keepalive: quiet });
+    const r = await hub(API + '/api/soundtrack/' + code + '/' + sub, { method: 'POST', headers: { 'Content-Type': quiet ? 'text/plain' : 'application/json' }, body: JSON.stringify(body), keepalive: quiet }, sub === 'peek' || sub === 'add' ? OUT_WAIT : HUB_WAIT);
     const d = await r.json().catch(() => null);
     if (!r.ok || !d) throw new Error((d && d.error) || 'status ' + r.status);
     return d;
@@ -3910,7 +3936,7 @@
   async function loadSound() {
     if (!navigator.onLine) return;
     try {
-      const r = await fetch(API + '/api/soundtrack/' + code, { cache: 'no-store' });
+      const r = await hub(API + '/api/soundtrack/' + code, { cache: 'no-store' });
       if (r.ok) takeLists((await r.json()).lists);
     } catch (e) { /* the copy here stays */ }
   }
@@ -3947,12 +3973,12 @@
   let mine = null; // his own Spotify playlists, read when the link form opens
   function startSpotify(uri) {
     if (spotify.configured === false && spotify.known) return;
-    fetch(API + '/api/spotify/' + code + '/play', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ uri, kind: KIND }), keepalive: true }).catch(() => {});
+    hub(API + '/api/spotify/' + code + '/play', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ uri, kind: KIND }), keepalive: true }, OUT_WAIT).catch(() => {});
   }
   async function loadSpotify() {
     if (!navigator.onLine) return;
     try {
-      const r = await fetch(API + '/api/spotify/' + code, { cache: 'no-store' });
+      const r = await hub(API + '/api/spotify/' + code, { cache: 'no-store' });
       if (!r.ok) return;
       const d = await r.json();
       const was = spotify.connected;
@@ -3966,7 +3992,7 @@
   async function loadMine() {
     if (!spotify.connected || !navigator.onLine) return;
     try {
-      const r = await fetch(API + '/api/spotify/' + code + '/playlists', { cache: 'no-store' });
+      const r = await hub(API + '/api/spotify/' + code + '/playlists', { cache: 'no-store' }, OUT_WAIT);
       if (r.status === 409) return loadSpotify(); // the login is gone
       if (!r.ok) return;
       mine = (await r.json()).playlists || [];
@@ -4150,7 +4176,7 @@
     renderSound();
     $('soundClose').focus({ preventScroll: true }); // the form has gone; the sheet may be closed meanwhile
     try {
-      const r = await fetch(API + '/api/spotify/' + code + '/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: m.level, words: m.words }) });
+      const r = await hub(API + '/api/spotify/' + code + '/make', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ level: m.level, words: m.words }) }, CLAUDE_WAIT);
       const d = await r.json().catch(() => null);
       if (!r.ok || !d || d.error) {
         if (d && d.reconnect) loadSpotify();
@@ -4233,7 +4259,7 @@
     } else if (act === 'disconnect') {
       if (!navigator.onLine) { toast('Disconnecting needs a connection.'); return; }
       try {
-        const r = await fetch(API + '/api/spotify/' + code + '/disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const r = await hub(API + '/api/spotify/' + code + '/disconnect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
         if (!r.ok) throw new Error('status ' + r.status);
         spotify = { configured: true, connected: false, canMake: false, known: true };
         store.set('todo.spotify', spotify);
@@ -4274,7 +4300,7 @@
    * Done, with Restore (back in Soon). Every write needs a connection. */
   let fateBusy = false;
   async function fatePost(sub, body) {
-    const r = await fetch(API + '/api/archive/' + code + '/' + sub, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ source: 'todo' }, body)) });
+    const r = await hub(API + '/api/archive/' + code + '/' + sub, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ source: 'todo' }, body)) });
     const d = await r.json().catch(() => null);
     if (!r.ok || !d) throw new Error((d && d.error) || 'status ' + r.status);
     return d;
@@ -4282,7 +4308,7 @@
   async function loadFate() {
     if (!navigator.onLine) return;
     try {
-      const r = await fetch(API + '/api/archive/' + code, { cache: 'no-store' });
+      const r = await hub(API + '/api/archive/' + code, { cache: 'no-store' });
       if (!r.ok) return;
       const d = await r.json();
       fate = { due: Array.isArray(d.due) ? d.due : [], archived: d.archived || 0 };
@@ -4356,7 +4382,7 @@
   async function renderArchived() {
     $('archivedRows').innerHTML = '<li class="ledger-empty">Loading…</li>';
     try {
-      const r = await fetch(API + '/api/archive/' + code + '/list', { cache: 'no-store' });
+      const r = await hub(API + '/api/archive/' + code + '/list', { cache: 'no-store' });
       const d = await r.json();
       const rows = Array.isArray(d.items) ? d.items : [];
       if (!rows.length) { $('archivedRows').innerHTML = '<li class="ledger-empty">Nothing archived.</li>'; return; }
@@ -4408,7 +4434,7 @@
   async function loadWaiting() {
     if (!navigator.onLine) return;
     try {
-      const r = await fetch(API + '/api/waiting/' + code, { cache: 'no-store' });
+      const r = await hub(API + '/api/waiting/' + code, { cache: 'no-store' });
       if (!r.ok) return;
       const d = await r.json();
       if (!Array.isArray(d.items)) return;
@@ -4419,7 +4445,7 @@
     } catch (e) { /* the last copy stays */ }
   }
   async function waitPost(path, body) {
-    const r = await fetch(API + '/api/waiting/' + code + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ source: 'todo' }, body)) });
+    const r = await hub(API + '/api/waiting/' + code + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ source: 'todo' }, body)) });
     const d = await r.json().catch(() => null);
     if (!r.ok) throw new Error((d && d.error) || 'status ' + r.status);
     return d;
@@ -4776,11 +4802,11 @@
     slotIn(readPill);
     say('Reading ' + label);
     try {
-      const r = await fetch(API + '/api/intake/' + code, {
+      const r = await hub(API + '/api/intake/' + code, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ files }),
-      });
+      }, CLAUDE_WAIT);
       const d = await r.json().catch(() => null);
       if (refused(r.status, d)) return showNoCode();
       if (r.status === 429) return toast('Busy. Try again in a minute.');
@@ -4827,7 +4853,7 @@
   // Once per load: records made on another device.
   async function loadRecs() {
     try {
-      const r = await fetch(API + '/api/intake/' + code + '?limit=30', { cache: 'no-store' });
+      const r = await hub(API + '/api/intake/' + code + '?limit=30', { cache: 'no-store' });
       const d = r.ok ? await r.json() : null;
       if (!d || !Array.isArray(d.items)) return;
       const have = new Set(recs.map((x) => x.id));
