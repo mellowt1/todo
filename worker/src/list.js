@@ -9,6 +9,8 @@
  * Storage, one row per task (the storage API on the SQLite backend):
  *   i:<id>  the task
  *   t:<id>  deletedAt, the tombstone of a deleted task
+ *   a:<id>  { field: ms }, when each field of the task last changed (src/todo.js, "Per field");
+ *           beside the task and not in it, so no reader of the list ever sees it
  *   meta    { rev, updated, count, pruned }
  *
  * The Worker validates everything first; this class only ever sees clean ops.
@@ -49,26 +51,30 @@ export class ListStore {
   async apply(ops, now = Date.now()) {
     const m = await this.meta();
     const ids = [...new Set(ops.map((o) => o.item.id))];
-    const doc = { items: {}, tombs: {} };
-    for (const part of chunks(ids.flatMap((id) => ['i:' + id, 't:' + id]))) {
+    const doc = { items: {}, tombs: {}, ats: {} };
+    for (const part of chunks(ids.flatMap((id) => ['i:' + id, 't:' + id, 'a:' + id]))) {
       for (const [k, v] of await this.s.get(part)) {
         if (k.startsWith('i:')) doc.items[k.slice(2)] = v;
+        else if (k.startsWith('a:')) doc.ats[k.slice(2)] = v;
         else doc.tombs[k.slice(2)] = v;
       }
     }
-    const before = new Map(ids.map((id) => [id, [doc.items[id], doc.tombs[id]]]));
-    const { changed } = applyOps(doc, ops);
-    if (!changed) return { rev: m.rev, updated: m.updated, items: await this.items() };
+    const before = new Map(ids.map((id) => [id, [doc.items[id], doc.tombs[id], doc.ats[id]]]));
+    const { changed, lost } = applyOps(doc, ops);
+    const told = lost.length ? { lost } : {}; // only when there is something to tell
+    if (!changed) return { rev: m.rev, updated: m.updated, items: await this.items(), ...told };
 
     const puts = {};
     const dels = [];
     let count = m.count;
     for (const id of ids) {
-      const [bi, bt] = before.get(id);
+      const [bi, bt, ba] = before.get(id);
       const ai = doc.items[id];
       const at = doc.tombs[id];
+      const aa = doc.ats[id];
       if (ai !== bi) { if (ai) puts['i:' + id] = ai; else dels.push('i:' + id); }
       if (at !== bt) { if (at !== undefined) puts['t:' + id] = at; else dels.push('t:' + id); }
+      if (aa !== ba) { if (aa) puts['a:' + id] = aa; else dels.push('a:' + id); }
       count += (ai ? 1 : 0) - (bi ? 1 : 0);
     }
     if (count > MAX_ITEMS) return { error: 'list full' };
@@ -89,7 +95,7 @@ export class ListStore {
     for (const part of chunks(dels)) writes.push(this.s.delete(part));
     writes.push(this.s.put('meta', meta));
     await Promise.all(writes);
-    return { rev: meta.rev, updated: meta.updated, items: await this.items() };
+    return { rev: meta.rev, updated: meta.updated, items: await this.items(), ...told };
   }
 
   async open() {

@@ -43,6 +43,19 @@
  * Every op carries its own updatedAt. For each task the newest updatedAt wins, so an
  * offline phone and a desktop never overwrite each other's work on other tasks.
  * A delete leaves a tombstone so an older device cannot bring the task back.
+ *
+ * Per field (2026-11-25). Whole task, newest wins lost work: a hub job (the date move, a repeat,
+ * the calendar ack, a skill) rewrites a task with a fresh updatedAt, so a tick or an edit made
+ * offline before it and sent after it was older than the task and dropped without a word.
+ * An upsert from the app may now carry `ch`, beside `item`: { field: ms } for the fields of
+ * TRACK that Paul changed, with the time of each change. Such an op changes those fields only,
+ * and each one only where it is newer than the last change to that same field: the tick lands on
+ * top of the hub's move, and an older edit still never beats a newer one to the same field.
+ * The time each field last changed is kept beside the task (doc.ats[id], { field: ms }); a task
+ * without one has every field as old as its updatedAt, which is how the merge always read it.
+ * An upsert without `ch` (an older app, every hub job, a new task) is taken whole as before.
+ * A delete is still stopped by a newer change to a field of TRACK, but no longer by one the hub
+ * made to its own fields (cal, dread, link). applyOps reports the ops that lost in `lost`.
  */
 
 // Lanes (2026-10-21) are sections too: tasks kept apart from the three, on the app's Lanes tab.
@@ -54,6 +67,9 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 // The OSRS skill a task trains besides Woodcutting (Paul, 2026-11-04: "not every task is
 // woodcutting"): Tidy picks one, Paul can change it; src/hiscores.js pays it on the tick.
 export const TASK_SKILLS = ['slayer', 'defence', 'thieving', 'herblore', 'construction', 'smithing', 'crafting', 'cooking', 'farming', 'sailing', 'magic', 'runecraft', 'firemaking'];
+// The fields the app changes, each with its own time of last change (see "Per field" above).
+// `done` stands for done and doneAt together.
+export const TRACK = ['text', 'section', 'done', 'pos', 'energy', 'energyGuess', 'repeat', 'week', 'appt', 'skill'];
 const KEEP = ['link', 'energy', 'energyGuess', 'repeat', 'series', 'week', 'waiting', 'dread', 'appt', 'skill', 'cal']; // left out of an upsert: the stored value stays
 export const ID = /^[a-z0-9]{8,32}$/;
 export const CODE = /^[a-z0-9]{16}$/;
@@ -174,7 +190,22 @@ export function cleanOp(raw, now = Date.now()) {
     if (![1, 2, 3, 4, 5].includes(it.dread)) return null;
     item.dread = it.dread;
   }
-  return { op: 'upsert', item };
+  const ch = cleanCh(raw.ch, updatedAt, now);
+  return ch ? { op: 'upsert', item, ch } : { op: 'upsert', item };
+}
+
+/* `ch` of an upsert: { field: ms } for fields of TRACK, no time later than the op's own.
+ * Anything else, or one bad time, and the op has none: it is then taken whole, as before. */
+function cleanCh(v, updatedAt, now) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+  const out = {};
+  for (const f of TRACK) {
+    if (v[f] === undefined) continue;
+    const t = cleanTime(v[f], now, false);
+    if (t === undefined) return null;
+    out[f] = Math.min(t, updatedAt);
+  }
+  return out;
 }
 
 /* { every, until } with a known every and a real date or null, or null. */
@@ -203,16 +234,60 @@ export function cleanBatch(body, now = Date.now()) {
   return { ops, rejected };
 }
 
-/* Apply clean ops to a document. Mutates and returns { doc, changed }.
- * Ties go to what is already stored, which makes a resent batch a no-op. */
+// Two versions of a task hold the same value in a field of TRACK. Off and missing are the same.
+function same(f, a, b) {
+  if (f === 'done') return !!a.done === !!b.done;
+  if (f === 'repeat') return JSON.stringify(a.repeat || null) === JSON.stringify(b.repeat || null);
+  return (a[f] === undefined || a[f] === false ? null : a[f]) === (b[f] === undefined || b[f] === false ? null : b[f]);
+}
+
+/* Apply clean ops to a document. Mutates and returns { doc, changed, lost }.
+ * Ties go to what is already stored, which makes a resent batch a no-op.
+ * lost: the indexes (into ops) of the ops that a newer change kept from landing, in full or in
+ * part. A resent op is never one of them: what it asks for is already there. */
 export function applyOps(doc, ops) {
   let changed = false;
-  for (const { op, item } of ops) {
+  const lost = [];
+  const ats = doc.ats || (doc.ats = {});
+  // When a field of the stored task last changed. With nothing kept: when the task did.
+  const at = (cur, f) => (ats[cur.id] && ats[cur.id][f] !== undefined ? ats[cur.id][f] : cur.updatedAt);
+  ops.forEach(({ op, item, ch }, index) => {
     const cur = doc.items[item.id];
     const tomb = doc.tombs[item.id];
-    if (op === 'upsert') {
-      if (tomb !== undefined && tomb >= item.updatedAt) continue;
-      if (cur && cur.updatedAt >= item.updatedAt) continue;
+    if (op === 'upsert' && ch && cur) {
+      // The app's fields only, each where it is newer than that field's last change.
+      const next = { ...cur };
+      const stamps = {};
+      let moved = false;
+      let set = false;
+      let miss = false;
+      for (const f of TRACK) {
+        stamps[f] = at(cur, f);
+        if (ch[f] === undefined || item[f] === undefined) continue;
+        if (stamps[f] < ch[f]) {
+          stamps[f] = ch[f];
+          moved = true;
+          if (same(f, cur, item)) continue;
+          if (f === 'done') { next.done = item.done; next.doneAt = item.doneAt; }
+          else if (item[f] === null) delete next[f];
+          else next[f] = item[f];
+          set = true;
+        } else if (!same(f, cur, item)) miss = true;
+      }
+      if (miss) lost.push(index);
+      if (!moved) return;
+      ats[item.id] = stamps;
+      // A changed task is newer than what was stored, so every hub job and older app reads it as
+      // the latest; and updatedAt is never older than the time of any of its fields.
+      const updatedAt = Math.max(item.updatedAt, cur.updatedAt + (set ? 1 : 0));
+      if (set || updatedAt !== cur.updatedAt) doc.items[item.id] = { ...next, updatedAt };
+      changed = true;
+    } else if (op === 'upsert') {
+      if (tomb !== undefined && tomb >= item.updatedAt) { if (tomb > item.updatedAt) lost.push(index); return; }
+      if (cur && cur.updatedAt >= item.updatedAt) {
+        if (cur.updatedAt > item.updatedAt && TRACK.some((f) => item[f] !== undefined && !same(f, cur, item))) lost.push(index);
+        return;
+      }
       const next = { ...item };
       // `created`: stamped once, by the hub, when a task first arrives (never sent by an app).
       if (cur) { if (cur.created) next.created = cur.created; else delete next.created; }
@@ -221,18 +296,24 @@ export function applyOps(doc, ops) {
         if (next[f] === undefined && cur && cur[f]) next[f] = cur[f];
         if (next[f] === null) delete next[f];
       }
+      // Taken whole: the fields it changed are as new as the op, the others keep their time.
+      if (cur) ats[item.id] = Object.fromEntries(TRACK.map((f) => [f, same(f, cur, next) ? at(cur, f) : item.updatedAt]));
+      else delete ats[item.id];
       doc.items[item.id] = next;
       if (tomb !== undefined) delete doc.tombs[item.id];
       changed = true;
     } else {
-      if (cur && cur.updatedAt > item.updatedAt) continue;
-      if (tomb !== undefined && tomb >= item.updatedAt) continue;
+      // A newer task stops an older delete, unless every change since was to a field the app
+      // never edits (the hub's cal, dread, link): then it is still the task Paul deleted.
+      if (cur && cur.updatedAt > item.updatedAt && TRACK.some((f) => at(cur, f) > item.updatedAt)) { lost.push(index); return; }
+      if (tomb !== undefined && tomb >= item.updatedAt) return;
       delete doc.items[item.id];
+      delete ats[item.id];
       doc.tombs[item.id] = item.updatedAt;
       changed = true;
     }
-  }
-  return { doc, changed };
+  });
+  return { doc, changed, lost };
 }
 
 export function pruneTombs(doc, now = Date.now()) {

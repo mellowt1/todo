@@ -7,8 +7,9 @@
  *   GET  /api/todo/:code             -> { items, rev, updated }
  *   GET  /api/todo/:code?since=<rev> -> { unchanged: true, rev } when nothing moved
  *   POST /api/todo/:code/ops         <- { ops: [{ op: "upsert" | "delete", item }] }
- *                                    -> { rev, updated, items, rejected: [index, ...] }
- *   GET  /api/todo/open              Authorization: Bearer <TODO_READ_TOKEN>
+ *                                    -> { rev, updated, items, rejected: [index, ...], lost?: [index, ...] }
+ *                                    lost: ops a newer change kept from landing (src/todo.js, "Per field")
+ *   GET  /api/todo/open             Authorization: Bearer <TODO_READ_TOKEN>
  *                                    -> { items: [{ text, section }], updated }  open tasks only
  *
  * Morning Screen (src/morning.js; the to-do's code, read only):
@@ -298,7 +299,13 @@ async function todoOps(request, env, code) {
     ? await list(env, code, '/apply', { ops: batch.ops })
     : await list(env, code, '/read');
   if (out.data.error) return json(out.data, request, out.status);
-  return json({ rev: out.data.rev, updated: out.data.updated, items: out.data.items, rejected: batch.rejected }, request);
+  const res = { rev: out.data.rev, updated: out.data.updated, items: out.data.items, rejected: batch.rejected };
+  if (Array.isArray(out.data.lost) && out.data.lost.length) {
+    // The list counts in the clean ops; the app gets the indexes of the ops it sent.
+    const sent = Array.from({ length: batch.ops.length + batch.rejected.length }, (_, i) => i).filter((i) => !batch.rejected.includes(i));
+    res.lost = out.data.lost.map((i) => sent[i]);
+  }
+  return json(res, request);
 }
 
 async function handleTodo(request, env, rest, url) {

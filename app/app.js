@@ -232,7 +232,30 @@
     return t.length > MAX_TEXT ? t.slice(0, MAX_TEXT).trim() : t;
   }
 
+  /* What an upsert changes (2026-11-25, worker/src/todo.js "Per field"): { field: ms } for the
+   * fields that differ from the task as it stood on screen, with the time of each change, kept
+   * across the ops this one replaces in the queue. The Worker then changes those fields only, so
+   * a tick made offline still lands when the hub rewrote the task in between. null: a new task, one
+   * still waiting whole in the queue, or a change to a field the hub owns; it goes whole, as before.
+   * CHANGES is TRACK in worker/src/todo.js; keep the two the same. */
+  const CHANGES = ['text', 'section', 'done', 'pos', 'energy', 'energyGuess', 'repeat', 'week', 'appt', 'skill'];
+  function changesOf(item, prev) {
+    const base = items[item.id];
+    if (!base || (prev && !prev.ch)) return null;
+    const plain = (v) => (v === undefined || v === null || v === false ? null : typeof v === 'object' ? JSON.stringify([v.every, v.until || null]) : v);
+    const ch = Object.assign({}, prev && prev.ch);
+    for (const k of Object.keys(item)) {
+      if (k === 'id' || k === 'updatedAt' || plain(item[k]) === plain(base[k])) continue;
+      const f = k === 'doneAt' ? 'done' : k;
+      if (!CHANGES.includes(f)) return null;
+      ch[f] = item.updatedAt;
+    }
+    return ch;
+  }
+
   function enqueue(op) {
+    const ch = op.op === 'upsert' ? changesOf(op.item, st.queue.find((o) => o.item.id === op.item.id)) : null;
+    if (ch) op.ch = ch;
     st.queue = st.queue.filter((o) => o.item.id !== op.item.id);
     st.queue.push(op);
     save();
@@ -589,6 +612,9 @@
       // batch just changed, and the next draw would collapse them a second time.
       dropSent(sent);
       if (!applyServer(d)) { computeView(); render(); }
+      // Ops a newer change kept from landing (another device, or the hub, changed the same thing later).
+      const lost = Array.isArray(d.lost) ? d.lost.filter((i) => sent[i]).length : 0;
+      if (lost) tellLost(lost);
       rejectNote = rejected.length > 0;
       if (rejectNote) setNet('error');
       else if (st.queue.length) again = true;
@@ -600,6 +626,12 @@
       clearTimeout(slowTimer);
     }
     if (again) flush();
+  }
+
+  // Said in the toast, once an Undo that is up has had its time.
+  function tellLost(n) {
+    if (toastOn && undoFn) { setTimeout(() => tellLost(n), 1000); return; }
+    toast(n === 1 ? 'Kept the newer change.' : 'Kept ' + n + ' newer changes.');
   }
 
   function dropSent(sent) {

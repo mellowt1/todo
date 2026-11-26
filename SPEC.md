@@ -57,6 +57,7 @@ Calm and minimal, Things 3 style. One accent colour (to choose). Follows system 
 * The list is kept in local storage and shown immediately; the server copy is fetched after.
 * Every change is an operation on one task (id, text, section, done, doneAt, updatedAt). Offline changes wait in a local queue and are sent when the connection returns.
 * The server merges **per task**: the newest `updatedAt` wins for that task, so offline edits on phone and desktop do not overwrite each other.
+* Per field since 2026-11-25: the app also says which fields of the task changed and when, and the server then changes those fields only, each where it is newer than the last change to that same field. So a tick or an edit made offline still lands when the hub rewrote the task in between (the date move, a repeat, the calendar), and an older change still never beats a newer one to the same thing. When a newer change does win, the app says "Kept the newer change." An older app, and every hub job, is merged whole as before (`worker/src/todo.js`).
 * Deleted tasks become **tombstones** (id plus deletedAt) so a delete is not undone by an older device. Tombstones are kept for 90 days.
 * A `rev` counter makes "nothing changed" cheap. Polling runs only while the page is visible; writes are debounced, as in Runway.
 
