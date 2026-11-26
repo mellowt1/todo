@@ -120,15 +120,21 @@ test('a late retry of an older message never wins', async () => {
   assert.deepEqual((await kitchenRead(e)).away, []);
 });
 
+// Kitchen drops entries more than a week past by the real clock when a new one comes in
+// (kitchen-store.js setAway), so this one needs a date that is never in the past: two days from now.
 test('two events on one date: Paul is out until both are back', async () => {
   const e = env();
-  const other = 'dinner:fedcba9876543210:2026-10-14';
-  await post(e, away(1));
-  await post(e, { ...away(1), id: other + ':1' });
+  const soon = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Amsterdam' }).format(new Date(Date.now() + 2 * 86400000));
+  const one = 'dinner:0123456789abcdef:' + soon;
+  const other = 'dinner:fedcba9876543210:' + soon;
+  const out = (base) => away(1, { id: base + ':1', payload: { date: soon, title: 'Dinner with Sam', start: '19:30' } });
+  await post(e, out(one));
+  await post(e, out(other));
   await drain(e);
-  await post(e, back(2));
+  assert.deepEqual((await kitchenRead(e)).away, [soon]);
+  await post(e, { ...back(2), id: one + ':2', payload: { date: soon } });
   await drain(e);
-  assert.deepEqual((await kitchenRead(e)).away, ['2026-10-14']);
+  assert.deepEqual((await kitchenRead(e)).away, [soon]);
 });
 
 test('a resent event is a duplicate, not a second reaction', async () => {

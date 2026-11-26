@@ -560,7 +560,7 @@ test('GET: one failing source never breaks the others', async () => {
   assert.deepEqual(b.weather, { error: "Weather can't load right now" });
   assert.deepEqual(b.arsenal, { error: "Arsenal can't load right now" });
   assert.deepEqual(b.bins, { error: "Bin days can't load right now" });
-  assert.deepEqual(b.todos, { items: [], updated: null, yesterday: { count: 0, items: [] } });
+  assert.deepEqual(b.todos, { items: [], updated: null, doneToday: { count: 0, items: [] }, week: { left: 0 }, yesterday: { count: 0, items: [] } });
   assert.deepEqual(b.fixed, { events: [], countdowns: [] });
   assert.equal(b.calendar.stale, true);
 
