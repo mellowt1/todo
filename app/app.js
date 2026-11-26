@@ -581,6 +581,25 @@
     if (!navigator.onLine) setNet('offline');
   }
 
+  /* One list request, given up after SYNC_WAIT (2026-11-25). A request the network never answers
+   * (a dead connection, iOS freezing the page mid-send) used to leave flush or poll waiting for
+   * good: the pill stayed on "Syncing" and nothing was sent again. Now it ends as any failed
+   * request does: the changes stay in the queue and the next poll sends them again, which is safe
+   * because the Worker takes the same op twice as once. The wait covers reading the answer too.
+   * An AbortController, not AbortSignal.timeout(), which older iPhones do not have. */
+  const SYNC_WAIT = 15000;
+  async function askHub(url, init) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), SYNC_WAIT);
+    try {
+      const r = await fetch(url, Object.assign({}, init, { signal: stop.signal }));
+      const d = await r.json().catch(() => null);
+      return { r, d };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   function refused(status, body) {
     return status === 404 || (status === 400 && body && body.error === 'bad code');
   }
@@ -596,13 +615,12 @@
     else slowTimer = setTimeout(() => setNet('syncing'), 800);
     let again = false;
     try {
-      const r = await fetch(API + '/api/todo/' + code + '/ops', {
+      const { r, d } = await askHub(API + '/api/todo/' + code + '/ops', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ ops: sent }),
         keepalive,
       });
-      const d = await r.json().catch(() => null);
       if (refused(r.status, d)) return showNoCode();
       if (!r.ok || !d) throw new Error('status ' + r.status); // kept in the queue, tried again later
       // Ops the Worker refused one by one (named by index) will never be taken. They go with
@@ -671,8 +689,7 @@
     if (st.queue.length && !inflight) flush();
     polling = true;
     try {
-      const r = await fetch(API + '/api/todo/' + code + '?since=' + st.rev, { cache: 'no-store' });
-      const d = await r.json().catch(() => null);
+      const { r, d } = await askHub(API + '/api/todo/' + code + '?since=' + st.rev, { cache: 'no-store' });
       if (refused(r.status, d)) return showNoCode();
       if (!r.ok || !d) throw new Error('status ' + r.status);
       if (!d.unchanged) applyServer(d);
