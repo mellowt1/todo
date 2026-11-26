@@ -2,7 +2,8 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { _setTidier, toText, toPlace, repeatOf, withRepeat } from '../src/tidy.js';
+import { _setTidier, toText, toPlace, repeatOf, withRepeat, TIDY_BUDGET } from '../src/tidy.js';
+import { anthropic } from '../src/intake.js';
 
 const CODE = 'abcdefgh23456789';
 const memKV = () => { const m = new Map(); return { m, async get(k) { return m.has(k) ? JSON.parse(m.get(k)) : null; }, async put(k, v) { m.set(k, v); } }; };
@@ -151,4 +152,103 @@ test('the route: "every week" comes back as a repeat with a date; no words, no r
   assert.equal(r.changed, true);
   _setTidier(async () => ({ out: { name: 'Send weekly report', due: null, time: null, kind: 'task', energy: 'normal', place: 'keep', appointment: false }, usage: null }));
   assert.equal('repeat' in (await (await post(e, `tidy/${CODE}`, { text: 'send weekly report' })).json()), false);
+});
+
+/* ---------- The route's budget: the real tidier, against a fetch that is slow or failing ---------- */
+
+// Claude's API as the SDK sees it: every call is counted, and `answer` says what comes back.
+// A call that is never answered still ends when the SDK (or the budget) aborts it, as fetch does.
+function fakeClaude(answer) {
+  const real = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = (url, init = {}) => {
+    const call = { at: Date.now(), aborted: false };
+    calls.push(call);
+    return new Promise((resolve, reject) => {
+      const stop = () => { call.aborted = true; reject(init.signal.reason || new DOMException('aborted', 'AbortError')); };
+      if (init.signal) { if (init.signal.aborted) return stop(); init.signal.addEventListener('abort', stop, { once: true }); }
+      const out = answer(calls.length);
+      if (out) resolve(out);
+    });
+  };
+  return { calls, restore() { globalThis.fetch = real; } };
+}
+const claudeSays = (out) => new Response(JSON.stringify({
+  id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-sonnet-5-5', stop_reason: 'end_turn', stop_sequence: null,
+  content: [{ type: 'text', text: JSON.stringify(out) }], usage: { input_tokens: 1, output_tokens: 1 },
+}), { status: 200, headers: { 'Content-Type': 'application/json' } });
+const down = (status, headers = {}) => new Response(JSON.stringify({ type: 'error', error: { type: 'api_error', message: 'down' } }), { status, headers: { 'Content-Type': 'application/json', ...headers } });
+const CLEAN = { name: 'Buy cat food', due: null, time: null, kind: 'task', energy: 'drained', place: 'keep', appointment: false, skill: 'none' };
+// Each test its own key, so the shared client is made again with the fetch of that test.
+let keyN = 0;
+const budgetEnv = () => env({ ANTHROPIC_API_KEY: 'budget-test-' + ++keyN });
+async function withBudget(ms, fn) {
+  const was = { ...TIDY_BUDGET };
+  TIDY_BUDGET.ms = ms;
+  try { return await fn(); } finally { Object.assign(TIDY_BUDGET, was); }
+}
+
+test('the budget: 15 s and one retry for the route; the shared client keeps 120 s and two', () => {
+  assert.deepEqual(TIDY_BUDGET, { ms: 15000, retries: 1 });
+  const c = anthropic({ ANTHROPIC_API_KEY: 'budget-test-shared' });
+  assert.equal(c.timeout, 120000);
+  assert.equal(c.maxRetries, 2);
+});
+
+test('a Claude that never answers: the route gives up when the budget ends, with no second try after it', async () => {
+  const claude = fakeClaude(() => null);
+  try {
+    const t = Date.now();
+    const r = await withBudget(120, () => post(budgetEnv(), `tidy/${CODE}`, { text: 'buy cat fod' }));
+    const took = Date.now() - t;
+    assert.equal(r.status, 502);
+    assert.deepEqual(await r.json(), { error: 'could not tidy' }, 'no text comes back: the app leaves the task as typed');
+    assert.ok(took >= 100 && took < 1500, 'ended with the budget, took ' + took + ' ms');
+    assert.equal(claude.calls[0].aborted, true, 'the slow call was dropped');
+    await new Promise((res) => setTimeout(res, 900)); // past the SDK's wait before a retry
+    assert.equal(claude.calls.length, 1, 'nothing is asked again once the budget is spent');
+  } finally { claude.restore(); }
+});
+
+test('a quick failure gets its one retry inside the budget, and the tidy text comes back', async () => {
+  const claude = fakeClaude((n) => (n === 1 ? down(500) : claudeSays(CLEAN)));
+  try {
+    const r = await post(budgetEnv(), `tidy/${CODE}`, { text: 'buy cat fod' });
+    assert.equal(r.status, 200);
+    const d = await r.json();
+    assert.equal(d.text, 'Buy cat food');
+    assert.equal(d.changed, true);
+    assert.equal(claude.calls.length, 2);
+  } finally { claude.restore(); }
+});
+
+test('a Claude that keeps failing is asked twice, not three times', async () => {
+  const claude = fakeClaude(() => down(500));
+  try {
+    const r = await post(budgetEnv(), `tidy/${CODE}`, { text: 'buy cat fod' });
+    assert.equal(r.status, 502);
+    assert.equal(claude.calls.length, 2, 'one retry');
+  } finally { claude.restore(); }
+});
+
+test('a retry the API asks to wait a minute for does not outlive the budget', async () => {
+  const claude = fakeClaude(() => down(429, { 'retry-after': '60' }));
+  try {
+    const t = Date.now();
+    const r = await withBudget(150, () => post(budgetEnv(), `tidy/${CODE}`, { text: 'buy cat fod' }));
+    const took = Date.now() - t;
+    assert.ok(r.status === 502 || r.status === 429, 'status ' + r.status);
+    assert.equal('text' in (await r.json()), false);
+    assert.ok(took < 1500, 'did not wait the minute, took ' + took + ' ms');
+    assert.equal(claude.calls.length, 1);
+  } finally { claude.restore(); }
+});
+
+test('the other callers are as before: the shared client still tries three times', async () => {
+  const claude = fakeClaude(() => down(500));
+  try {
+    const c = anthropic({ ANTHROPIC_API_KEY: 'budget-test-others' });
+    await assert.rejects(c.messages.create({ model: 'claude-haiku-5-5', max_tokens: 10, messages: [{ role: 'user', content: 'x' }] }));
+    assert.equal(claude.calls.length, 3, 'two retries');
+  } finally { claude.restore(); }
 });

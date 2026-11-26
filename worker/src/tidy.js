@@ -114,7 +114,16 @@ export const SYSTEM = [
   '"write to the landlord that the heater is broken again" -> name "Write to the landlord that the heater is broken again", due null, time null, kind "write"',
 ].join('\n');
 
-export async function tidyLine(env, text, now, examples = []) {
+/* The route's budget (2026-11-26): the app has already added the task as typed and only takes the
+ * tidy text while nobody has touched the task, so an answer that comes late re-words or moves a
+ * task Paul thought was settled. The shared client waits 120 s a try and tries three times
+ * (src/intake.js), and a retry waits as long as the API says. Here the whole call, the one retry
+ * and the wait before it included, ends after ms: a quick failure still gets its second try, a
+ * slow answer is dropped and the task stays as typed. Mail's call (src/mail.js) gives no budget
+ * and keeps the shared client's patience. */
+export const TIDY_BUDGET = { ms: 15000, retries: 1 };
+
+export async function tidyLine(env, text, now, examples = [], budget = null) {
   const l = local(now);
   // Sonnet 5.5 (Paul, 2026-11-08, after a $5 first month): on 53 real lines it kept the date on
   // timed lines Haiku dropped, put "Name:" tasks in Others and gave fewer random skills; about
@@ -132,7 +141,7 @@ export async function tidyLine(env, text, now, examples = []) {
     output_config: { effort: 'low', format: zodOutputFormat(Tidy) },
     fallbacks: 'default',
     betas: ['server-side-fallback-2026-07-01'],
-  });
+  }, budget ? { timeout: budget.ms, maxRetries: budget.retries, signal: AbortSignal.timeout(budget.ms) } : undefined);
   const usage = {
     input: res.usage?.input_tokens ?? 0,
     output: res.usage?.output_tokens ?? 0,
@@ -215,7 +224,7 @@ export async function handleTidy(request, env, rest, json, now = Date.now()) {
 
   let got;
   try {
-    got = await tidier(env, typed, now, await recentFor(env, typed));
+    got = await tidier(env, typed, now, await recentFor(env, typed), TIDY_BUDGET);
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'api rate limit' }, request, 429);
     return json({ error: 'could not tidy' }, request, 502);
