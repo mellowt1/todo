@@ -1,4 +1,5 @@
-# Publishes app/ to GitHub Pages on every push to main that touches it.
+# Publishes app/ to GitHub Pages on every push to main that touches it,
+# once the unit tests (npm test) pass: a failing test stops the publish.
 # Skips quietly until Pages is switched on for this repo (Settings, Pages, Source: GitHub Actions).
 name: Pages
 
@@ -18,7 +19,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The same suite as `npm test` on the PC. It needs the three runtime packages
+  # (the lockfile pins them; no dev tools, no install scripts) and node:sqlite, so Node 24.
+  test:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: npm test
+
   deploy:
+    needs: test
     if: ${{ github.event.repository.has_pages }}
     runs-on: ubuntu-latest
     environment:
