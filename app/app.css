@@ -171,7 +171,7 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
 
 /* ---------- Rows ---------- */
 .list {
-  list-style: none; margin: 0; padding: 2px 0 calc(var(--bottom) + 44px + 16px + 56px + 32px);
+  list-style: none; margin: 0; padding: 2px 0 calc(var(--bottom) + 60px + 12px + 56px + 24px); /* the bottom row, the toast */
 }
 .list:empty { padding-bottom: 0; }
 .row { position: relative; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -341,20 +341,32 @@ body.view-done .list { padding-bottom: calc(var(--bottom) + 72px); }
 body.ready .seg::before { transition: transform var(--t-move) var(--ease); }
 body.ready .seg button { transition: var(--press), color var(--t-move) var(--ease); }
 body.ready .seg.instant::before, body.ready .seg.instant button { transition: none; }
-/* The switcher floats over the list: frosted, with the list fading out under it (body::after). */
-.switcher {
-  position: fixed; left: var(--gut-l); right: var(--gut-r); bottom: var(--bottom); z-index: 10;
+/* The switcher (the kit, 2026-12-06): one frosted pill floating over the list, the add button beside
+   it in the same bottom row (as Day's mic). One sage pill glides under the labels on --t-move and
+   the label colour follows. --n is how many tabs show: Someday leaves when it is empty (app.js OFF). */
+#switcher {
+  position: fixed; left: var(--gut-l); right: calc(var(--gut-r) + 60px + 10px); bottom: var(--bottom); z-index: 10;
+  --n: 4; height: 60px; padding: 6px; gap: 0; border-radius: var(--r-pill);
   background: var(--bar-bg); -webkit-backdrop-filter: saturate(1.6) blur(16px); backdrop-filter: saturate(1.6) blur(16px);
-  box-shadow: 0 0 0 0.5px var(--sep), 0 6px 20px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 0 0 0.5px var(--sep), 0 8px 24px rgba(0, 0, 0, 0.08);
 }
+#switcher::before { top: 6px; left: 6px; height: 48px; width: calc((100% - 12px) / var(--n)); border-radius: var(--r-pill); transform: translateX(calc(var(--i) * 100%)); }
+#switcher button { height: 48px; border-radius: var(--r-pill); font-size: 17px; font-weight: 600; color: var(--text); white-space: nowrap; }
+#switcher button::after { inset: -6px 0; } /* the full bar height */
+#switcher button[aria-current="page"] { color: var(--on-accent); }
+#switcher .scount { color: inherit; font-weight: 500; opacity: 0.6; }
+#switcher button[aria-current="page"] .scount { opacity: 0.8; }
+/* Four tabs (Someday holds a task) are narrower: smaller labels, no counts. */
+html:not([data-gone~="someday"]) #switcher button { font-size: 15px; }
+html:not([data-gone~="someday"]) #switcher .scount { display: none; }
 @media (max-width: 899px) {
   body.view-list::after {
-    content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; height: calc(var(--bottom) + 76px); pointer-events: none;
+    content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; height: calc(var(--bottom) + 84px); pointer-events: none;
     background: linear-gradient(to bottom, transparent, var(--bg) 70%);
   }
 }
 .fab {
-  position: fixed; right: var(--gut-r); bottom: calc(var(--bottom) + 60px); z-index: 11; width: 56px; height: 56px; border-radius: var(--r-pill);
+  position: fixed; right: var(--gut-r); bottom: var(--bottom); z-index: 11; width: 60px; height: 60px; border-radius: var(--r-pill);
   background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center;
   box-shadow: var(--fab-shadow);
 }
@@ -365,7 +377,7 @@ body.ready .seg.instant::before, body.ready .seg.instant button { transition: no
 /* Done closing: a still copy of it sinks away over the list. */
 .col-ghost { position: fixed; z-index: 5; margin: 0; overflow: hidden; background: var(--bg); pointer-events: none; }
 .toast {
-  position: fixed; left: var(--gut-l); right: calc(var(--gut-r) + 68px); bottom: calc(var(--bottom) + 60px); z-index: 12; height: 56px; padding: 0 8px 0 16px;
+  position: fixed; left: var(--gut-l); right: var(--gut-r); bottom: calc(var(--bottom) + 60px + 12px); z-index: 12; height: 56px; padding: 0 8px 0 16px;
   border-radius: var(--r-2); background: var(--toast); color: var(--toast-text); display: flex; align-items: center; justify-content: space-between;
   font-size: var(--fs-body); animation: toast-in var(--t-move) var(--ease);
 }
@@ -1051,5 +1063,5 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
    sidebar and the edit sheet's place choices. The tab bar closes up to three, its thumb with it. */
 [data-gone~="someday"] :is(#switcher, .sidebar, #editSeg) [data-section="someday"],
 [data-gone~="fun"] :is(.sidebar, #editLane) [data-section="fun"] { display: none; }
-[data-gone~="someday"] #switcher::before { width: calc((100% - 16px) / 3); }
+[data-gone~="someday"] #switcher { --n: 3; }
 [data-gone~="someday"] #switcher:has(> :nth-child(4)[aria-current="page"]) { --i: 2; }
