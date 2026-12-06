@@ -846,8 +846,8 @@
   const INTAKE_MARK = /\s*\[intake\]$/;
   const isIntake = (it) => INTAKE_MARK.test(it.text);
   // The name stays clean (Paul, 2026-10-17): a date at the end (" · 2026-11-01") shows as a small
-  // label at the right, amber from two days before and red only once it has passed (the letter
-  // card's colours, so one date reads the same in both). "Apply:" stays in the name: the Slayer
+  // label at the right: grey while it is later, the shared red with a filled dot on its day and once
+  // it has passed (the kit's colour meanings, 2026-12-06). "Apply:" stays in the name: the Slayer
   // icon says the rest (2026-10-19). The text itself is unchanged, so the edit sheet shows both.
   // A time may follow the date (" · 2026-11-01 14:00", 2026-10-19): Day plans the task at that hour.
   const DUE = /\s*·\s*(\d{4}-\d{2}-\d{2})(?: ([01]\d|2[0-3]):([0-5]\d))?$/;
@@ -962,7 +962,7 @@
     const today = new Date();
     const diff = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
     const words = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : t.getDate() + ' ' + MONTHS[t.getMonth()];
-    return { words, state: diff < 0 ? ' late' : diff <= 2 ? ' near' : '' };
+    return { words, state: diff < 0 ? ' late' : diff === 0 ? ' now' : '' }; // due now red with a dot, later grey
   }
   const skillSlot = (it) => { const ps = paysAt(it); return '<span class="tskill" title="' + paysTitle(ps) + '">' + skillImg(ps[0].skill) + '</span>'; };
   // withSkill false: the caller puts the skill in a column of its own (Done rows).
