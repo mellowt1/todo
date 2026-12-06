@@ -102,16 +102,21 @@
   }
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  /* ---------- Motion (the tokens live in app.css) ---------- */
+  /* ---------- Motion (the shared kit; the tokens live in app.css) ----------
+   * One curve (--ease, no overshoot anywhere), four timings: press 120, exit 200, move 300, sheet
+   * 450. --ease-out is only for the check stroke draw. Reduced motion: every timing is 150ms and
+   * nothing moves (M.dist 0), so slides become fades. */
   const M = {};
   function readMotion() {
     const cs = getComputedStyle(document.documentElement);
     const num = (name, d) => { const v = parseFloat(cs.getPropertyValue(name)); return isNaN(v) ? d : v; };
-    M.press = num('--dur-press', 140);
-    M.move = num('--dur-move', 220);
-    M.exit = num('--dur-exit', 180);
+    M.press = num('--t-press', 120);
+    M.exit = num('--t-exit', 200);
+    M.move = num('--t-move', 300);
+    M.sheet = num('--t-sheet', 450);
     M.dist = num('--dist', 1); // 0 under reduced motion, so slides become fades
-    M.ease = cs.getPropertyValue('--ease').trim() || 'ease-out';
+    M.ease = cs.getPropertyValue('--ease').trim() || 'cubic-bezier(.32, .72, 0, 1)';
+    M.easeOut = cs.getPropertyValue('--ease-out').trim() || 'cubic-bezier(.23, 1, .32, 1)';
     M.reduced = reduced.matches;
   }
   readMotion();
@@ -193,8 +198,8 @@
     old.setAttribute('aria-hidden', 'true');
     old.classList.add('roll-out'); // out of the text a reader or a check takes
     el.append(next);
-    play(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], { duration: 260 }).then(() => old.remove());
-    play(next, [{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260 });
+    play(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }]).then(() => old.remove());
+    play(next, [{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }]);
   }
 
   /* ---------- One quiet live region ---------- */
@@ -808,16 +813,16 @@
     if (shut) {
       if (!document.body.classList.contains('ready')) return;
       if (!M.reduced) play(slot, [{ gridTemplateRows: '0fr' }, { gridTemplateRows: '1fr' }]);
-      play(el, [{ opacity: 0 }, { opacity: 1 }], { easing: 'ease' });
+      play(el, [{ opacity: 0 }, { opacity: 1 }], {});
     } else if (op !== null) {
-      play(el, [{ opacity: op }, { opacity: 1 }], { duration: M.press, easing: 'ease' });
+      play(el, [{ opacity: op }, { opacity: 1 }], { duration: M.press });
     }
   }
   // Resolves true once it is gone, false when it was already going or came back.
   function slotOut(el, fade = M.exit) {
     const slot = slotOf(el);
     if (el.hidden || exits.has(el) || exits.has(slot)) return Promise.resolve(false);
-    return leave(el, [{ opacity: 1 }, { opacity: 0 }], { duration: fade, easing: 'ease' })
+    return leave(el, [{ opacity: 1 }, { opacity: 0 }], { duration: fade })
       .then((ok) => ok && (M.reduced || leave(slot, [{ gridTemplateRows: '1fr' }, { gridTemplateRows: '0fr' }])))
       .then((ok) => {
         if (!ok) return false;
@@ -947,9 +952,9 @@
       d.style.top = Math.round(r.top + r.height / 2 - 11) + 'px';
       d.style.right = Math.round(innerWidth - r.right + 16) + 'px';
       document.body.append(d);
-      const up = 'translateY(' + -32 * M.dist + 'px)';
+      const up = 'translateY(' + -12 * M.dist + 'px)';
       play(d, [{ opacity: 0, transform: 'none' }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.7 }, { opacity: 0, transform: up }],
-        { duration: 1300, delay: i * 200, easing: 'cubic-bezier(0.2, 0.8, 0.2, 1)', fill: 'both' }).then(() => d.remove());
+        { duration: 1300, delay: i * 200, fill: 'both' }).then(() => d.remove());
     });
   }
   function dueLabel(d) {
@@ -1321,7 +1326,7 @@
     if (from === 'done' || key === 'done' || key === 'skeleton') return;
     const duration = from === 'skeleton' ? M.exit : M.move;
     for (const el of [$('list'), $('empty')]) {
-      if (!el.hidden) play(el, [{ opacity: 0 }, { opacity: 1 }], { duration, easing: 'ease' });
+      if (!el.hidden) play(el, [{ opacity: 0 }, { opacity: 1 }], { duration });
     }
   }
 
@@ -1424,7 +1429,7 @@
       play(col, [{ opacity: 0, transform: y }, { opacity: 1, transform: 'none' }]);
       for (const el of bar) {
         el.classList.add('layer-out'); // shown while it fades, though the body says Done
-        leave(el, [{ opacity: 1 }, { opacity: 0 }], { easing: 'ease' }).then((ok) => {
+        leave(el, [{ opacity: 1 }, { opacity: 0 }], {}).then((ok) => {
           if (!ok) return;
           el.classList.remove('layer-out');
           rest(el);
@@ -1435,7 +1440,7 @@
     for (const el of bar) {
       rest(el);
       el.classList.remove('layer-out');
-      play(el, [{ opacity: 0 }, { opacity: 1 }], { easing: 'ease' });
+      play(el, [{ opacity: 0 }, { opacity: 1 }], {});
     }
     if (!ghost) return;
     colGhost = ghost;
@@ -1466,7 +1471,7 @@
     if (toastOn && !toastEl.hidden) {
       // Already up: only the words change.
       tx.textContent = text;
-      play(tx, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press, easing: 'ease' });
+      play(tx, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press });
     } else if (!toastEl.hidden) {
       // Caught on its way out: it comes back from where it is.
       const cs = getComputedStyle(toastEl);
@@ -1574,7 +1579,7 @@
     row.classList.add('collapsing');
     if (M.reduced) {
       row.style.opacity = '0';
-      return play(row, [{ opacity: 1 }, { opacity: 0 }], { duration: M.exit, easing: 'ease' });
+      return play(row, [{ opacity: 1 }, { opacity: 0 }], { duration: M.exit });
     }
     const cs = getComputedStyle(row);
     const from = { height: row.offsetHeight + 'px', opacity: 1 };
@@ -1630,9 +1635,9 @@
     const ic = row.querySelector('.circle .ic');
     const draw = M.reduced ? M.press : DRAW;
     const drawn = M.reduced
-      ? play(ic, [{ opacity: 0 }, { opacity: 1 }], { duration: draw, easing: 'ease' })
+      ? play(ic, [{ opacity: 0 }, { opacity: 1 }], { duration: draw })
       : play(ic, [{ strokeDashoffset: '20' }, { strokeDashoffset: '0' }], { duration: draw });
-    play(row.querySelector('.text'), [{ textDecorationColor: 'transparent' }, { textDecorationColor: 'currentcolor' }], { duration: M.press, easing: 'ease' });
+    play(row.querySelector('.text'), [{ textDecorationColor: 'transparent' }, { textDecorationColor: 'currentcolor' }], { duration: M.press });
     drawn.then(() => sleep(HOLD - draw)).then(() => {
       const it = items[id];
       if (it && !it.done) {
@@ -1658,7 +1663,7 @@
     let slid;
     if (M.reduced) {
       inner.style.opacity = '0';
-      slid = play(inner, [{ opacity: 1 }, { opacity: 0 }], { duration: M.exit, easing: 'ease' });
+      slid = play(inner, [{ opacity: 1 }, { opacity: 0 }], { duration: M.exit });
     } else {
       const to = 'translateX(' + (dir > 0 ? '100%' : '-100%') + ')';
       inner.style.transform = to;
@@ -2178,7 +2183,7 @@
       scrim.style.opacity = '';
       // Glides on their own, so no transition is left behind for the next drag.
       if (from && !M.reduced) back.push(play(sheet, [{ transform: from }, { transform: 'none' }]).anim);
-      if (op) back.push(play(scrim, [{ opacity: op }, { opacity: 1 }], { easing: 'ease' }).anim);
+      if (op) back.push(play(scrim, [{ opacity: op }, { opacity: 1 }], {}).anim);
     };
     sheet.addEventListener('pointerup', end);
     sheet.addEventListener('pointercancel', end);
@@ -2220,7 +2225,7 @@
     const old = lines.length > 3 ? lines[0] : null;
     if (M.reduced) {
       if (old) old.remove();
-      play(li, [{ opacity: 0 }, { opacity: 1 }], { easing: 'ease' });
+      play(li, [{ opacity: 0 }, { opacity: 1 }], {});
     } else {
       const h = li.offsetHeight + 'px';
       const shut = { height: '0px', minHeight: '0px', opacity: 0 };
@@ -2240,7 +2245,7 @@
     const t = isRestless(capInput.value.trim()) ? 'Adds to the Restless list' : (capAdded.length ? 'Added to ' : 'Adds to ') + LABEL[addTo()];
     if (l.textContent === t) return;
     l.textContent = t;
-    if (!$('capture').hidden) play(l, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press, easing: 'ease' });
+    if (!$('capture').hidden) play(l, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press });
   }
   // A tidy that lands while the sheet is open: the ticked line crossfades to the tidied words and
   // carries its own Undo, so what the sheet shows matches the list. A line already gone (past three)
@@ -2248,7 +2253,7 @@
   let capUndo = null;
   function swapCapText(el, text) {
     el.textContent = text;
-    play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press, easing: 'ease' });
+    play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press });
   }
   function capTidied(id, typed, clean, undo, to, words) {
     capUndo = { id, undo, words };
@@ -2271,7 +2276,7 @@
       capInput.focus();
     });
     li.append(b);
-    play(b, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press, easing: 'ease' });
+    play(b, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press });
     say('Tidied: ' + shown + '.');
   }
   let capClosing = false;
@@ -2548,13 +2553,13 @@
     const head = { place: 'Place', energy: 'Energy', repeat: 'Repeat' };
     $('chipRow').innerHTML = ['place', 'energy', 'repeat'].map((k) => {
       const v = chipVal(k, it);
-      return '<button type="button" class="chip' + (v.off ? ' off' : '') + (v.guess ? ' guess' : '') + (v.fixed ? ' fixed' : '') + (pulse === k ? ' pulse' : '') + '" data-k="' + k + '"' +
+      return '<button type="button" class="chip' + (v.off ? ' off' : '') + (v.guess ? ' guess' : '') + (v.fixed ? ' fixed' : '') + '" data-k="' + k + '"' +
         ' aria-label="' + head[k] + ': ' + (v.say || v.html.replace(/<[^>]+>/g, '')) + (v.fixed ? '' : '. Tap to change, or swipe sideways') + '"' + (v.fixed ? ' aria-disabled="true"' : '') + '>' +
         '<span class="val"><span>' + v.html + '</span></span></button>';
     }).join('') +
       // OFF weekFlag: the chip shows only for a task that came in flagged, so the flag can still come off.
       (!OFF.has('weekFlag') || it.week === true || (editFrom && editFrom.week)
-        ? '<button type="button" class="chip' + (it.week === true ? ' week-on' : ' off') + (pulse === 'week' ? ' pulse' : '') + '" data-k="week" aria-pressed="' + (it.week === true) + '">This week</button>' : '');
+        ? '<button type="button" class="chip' + (it.week === true ? ' week-on' : ' off') + '" data-k="week" aria-pressed="' + (it.week === true) + '">This week</button>' : '');
   }
   function chipBox(k) { return $('editChips').querySelector('.chip-opts[data-k="' + k + '"]'); }
   function openChip(k) {
@@ -2565,7 +2570,7 @@
     for (const o of $('editChips').querySelectorAll('.chip-opts')) o.hidden = o.dataset.k !== k;
     const box = chipBox(k);
     const btns = Array.from(box.querySelectorAll('button'));
-    if (!M.reduced) btns.forEach((b, i) => play(b, [{ opacity: 0, transform: 'scale(0.94)' }, { opacity: 1, transform: 'none' }], { delay: i * 22, fill: 'backwards' }));
+    if (!M.reduced) btns.forEach((b, i) => play(b, [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { delay: i * 22, fill: 'backwards' }));
     const on = box.querySelector('.seg [aria-checked="true"]');
     if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     (on || box.querySelector('.seg button')).focus({ preventScroll: true });
@@ -2621,8 +2626,8 @@
       old.innerHTML = before;
       old.setAttribute('aria-hidden', 'true');
       val.prepend(old);
-      play(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(' + -d * 100 + '%)', opacity: 0 }], { duration: 240, fill: 'forwards' }).then(() => old.remove());
-      play(val.lastElementChild, [{ transform: 'translateX(' + d * 100 + '%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 240 });
+      play(old, [{ transform: 'none', opacity: 1 }, { transform: 'translateX(' + -d * 100 + '%)', opacity: 0 }], { fill: 'forwards' }).then(() => old.remove());
+      play(val.lastElementChild, [{ transform: 'translateX(' + d * 100 + '%)', opacity: 0 }, { transform: 'none', opacity: 1 }]);
     }
     if (c) c.focus({ preventScroll: true });
   }
@@ -3587,11 +3592,11 @@
         if (!queue.length && o.onEmpty) o.onEmpty();
       };
       if (M.reduced) { done(); return; }
-      const ms = Math.max(170, Math.min(320, 300 - (speed || 0) * 120));
+      const ms = Math.max(M.exit, Math.min(M.move, M.move - (speed || 0) * 120)); // a flick leaves quicker
       play(c, [
         { transform: 'translate(' + s.x + 'px,' + s.y + 'px) rotate(' + s.r + 'deg)', opacity: 1 },
         { transform: 'translate(' + to.x + 'px,' + to.y + 'px) rotate(' + to.r + 'deg)', opacity: 0.2 },
-      ], { duration: ms, easing: 'cubic-bezier(.3,.6,.4,1)', fill: 'forwards' }).then(done);
+      ], { duration: ms, fill: 'forwards' }).then(done);
     }
     function undo() {
       const h = history.pop();
@@ -3605,7 +3610,7 @@
       if (!M.reduced) {
         const from = h.d === 'up' ? 'translateY(-' + stage.clientWidth + 'px)' : 'translateX(' + (h.d === 'right' ? 1 : -1) * stage.clientWidth + 'px) rotate(' + (h.d === 'right' ? 12 : -12) + 'deg)';
         c.classList.add('dragging');
-        play(c, [{ transform: from, opacity: 0.2 }, { transform: 'none', opacity: 1 }], { duration: 300 }).then(() => c.classList.remove('dragging'));
+        play(c, [{ transform: from, opacity: 0.2 }, { transform: 'none', opacity: 1 }]).then(() => c.classList.remove('dragging'));
       }
     }
     stage.addEventListener('pointerdown', (e) => {
@@ -4233,7 +4238,7 @@
   function fold(row) {
     if (!row || M.reduced) return Promise.resolve();
     row.style.height = row.offsetHeight + 'px';
-    return row.animate([{ height: row.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: 180, easing: 'ease', fill: 'forwards' }).finished.catch(() => {});
+    return row.animate([{ height: row.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0 }], { duration: M.exit, easing: M.ease, fill: 'forwards' }).finished.catch(() => {});
   }
 
   const FULL_LINK = /spotify(\.link\/\S+|\.com\/\S*playlist\/[A-Za-z0-9]{22}|:playlist:[A-Za-z0-9]{22})/;
