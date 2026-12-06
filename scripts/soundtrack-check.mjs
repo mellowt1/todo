@@ -7,8 +7,11 @@
 // timer shows "Music for this?" until Not now or Play. Every playlist and task is made up.
 //   PORT=8121 npm run serve, then: APP_URL=http://localhost:8121/ npm run soundtrack-check
 import { chromium } from 'playwright';
+import { skipIfOff } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+skipIfOff('music', 'Music (the Energy soundtrack)');
 
 const APP = process.env.APP_URL || 'http://localhost:8121/';
 const CODE = 'abcdefgh23456789';

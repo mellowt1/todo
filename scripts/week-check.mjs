@@ -3,6 +3,7 @@
 // and a tick that takes the flag off (Undo puts it back). Every value is made up.
 //   PORT=8091 npm run serve, then: APP_URL=http://localhost:8091/ npm run week-check
 import { chromium } from 'playwright';
+import { OFF } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -84,8 +85,19 @@ for (const [name, viewport, scheme] of [['week-phone', { width: 390, height: 844
   check(await page.$('#list .tweek') === null, name + ': no flag on rows inside the group');
   await page.screenshot({ path: file(name + '-soon') });
 
-  // The move menu flags a task; it joins the group.
+  // The move menu flags a task; it joins the group. Switched off (OFF weekFlag): only a flagged task offers it.
   await page.click('.row[data-id="plainsoon001"] .text', { button: 'right' });
+  if (OFF.has('weekFlag')) {
+    await page.waitForSelector('.menu:not([hidden]) [data-move]');
+    check(await page.$('.menu .sec-week') === null, name + ': OFF weekFlag: the menu offers no This week');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    await page.click('.row[data-id="flagsoon0001"] .text', { button: 'right' });
+    await page.waitForSelector('.menu:not([hidden]) .sec-week');
+    check((await page.textContent('.menu .sec-week')).trim() === 'Not this week', name + ': OFF weekFlag: a flagged task still offers Not this week');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+  } else {
   await page.waitForSelector('.menu:not([hidden]) .sec-week');
   check((await page.textContent('.menu .sec-week')).trim() === 'This week', name + ': the menu offers This week');
   await page.screenshot({ path: file(name + '-menu') });
@@ -97,6 +109,7 @@ for (const [name, viewport, scheme] of [['week-phone', { width: 390, height: 844
   await page.click('#toastUndo');
   await sync();
   check(w.items.plainsoon001.week === undefined, name + ': Undo takes the flag off again');
+  }
 
   // The edit sheet's switch takes a flag off.
   await page.click('.row[data-id="flagsoon0001"] .text');

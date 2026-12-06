@@ -4,8 +4,11 @@
 // says so; a hub that is away says so with Try again. Every value is made up.
 //   PORT=8091 npm run serve, then: APP_URL=http://localhost:8091/ npm run skills-track-check
 import { chromium } from 'playwright';
+import { skipIfOff } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+skipIfOff('slayer', 'The Skills gap in the Apply sheet');
 
 const APP = process.env.APP_URL || 'http://localhost:8091/';
 const CODE = 'abcdefgh23456789';

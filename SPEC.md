@@ -42,6 +42,9 @@ Replace the iOS Notes to-do page with the simplest possible list: capture in one
 * Done tasks are **kept forever** in a visible Done history, newest first, showing when each was done.
 * Delete is possible (from the task's edit view) but is not the normal path; done is.
 
+## Switched off (Paul, 2026-12-06: "hide from UI, keep data")
+Features he stopped using are hidden by one list at the top of `app/app.js` (`OFF`); nothing is deleted, the hub routes and data stay, and a name taken out of the list brings its feature back. Off: Desk (a question or message stays a task, as typed), the Dread meter (timer pill, Start timer, Start this one), Music (button, sheet, "Music for this?"), the Restless list ("restless:" is an ordinary task), Archive (the line on Today, the Archived ledger), letter cards and the paper clip (a letter's task opens the edit sheet), the Energy dial on Today with Give me one and Sort (a task's own level and Tidy's guess stay), the Skills gap in the Apply sheet, the This week action (flagged tasks still show; a flagged task can still be unflagged), and Someday and Fun while they hold no open task (one with a task always shows). Nothing switched off opens by itself. The checks of a switched-off feature say so and stop (`scripts/off.mjs`).
+
 ## Look and feel
 Calm and minimal, Things 3 style. One accent colour (to choose). Follows system light and dark. All copy in English, with no em dashes or dashes used as punctuation. Visual design goes through Claude Design and Figma before build.
 

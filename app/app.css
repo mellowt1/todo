@@ -1006,3 +1006,19 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
 #waitAdd::before { content: "+ "; }
 .cal-fold[aria-expanded="true"] .trep { transform: none; } /* the calendar does not turn */
 .sublabel-fold + .sublabel-fold { padding-top: 0; } /* the calendar line, then the repeats line */
+
+/* ---------- Switched off (app.js OFF, Paul 2026-12-06: "hide from UI, keep data") ----------
+   A name in html[data-off] hides that feature's way in; app.js keeps it from opening by itself.
+   Take the name out of OFF in app.js and it is back. */
+[data-off~="music"] :is(#musicBtn, #runOffer, #sound),
+[data-off~="dread"] :is(#running, #runOffer, #editStart),
+[data-off~="archive"] :is(#fate, #archivedBtn, #archived),
+[data-off~="letters"] :is(#inlineClip, #capClip, #card),
+[data-off~="energyDial"] :is(#energy, #pick, #sort),
+[data-off~="desk"] #ask { display: none !important; }
+/* Someday and Fun with no open task (html[data-gone], app.js paintGone): out of the tabs, the
+   sidebar and the edit sheet's place choices. The tab bar closes up to three, its thumb with it. */
+[data-gone~="someday"] :is(#switcher, .sidebar, #editSeg) [data-section="someday"],
+[data-gone~="fun"] :is(.sidebar, #editLane) [data-section="fun"] { display: none; }
+[data-gone~="someday"] #switcher::before { width: calc((100% - 16px) / 3); }
+[data-gone~="someday"] #switcher:has(> :nth-child(4)[aria-current="page"]) { --i: 2; }

@@ -3,8 +3,11 @@
 // how, Edit task, and that a normal task still opens the edit sheet. Every value is made up.
 //   PORT=8091 npm run serve, then: APP_URL=http://localhost:8091/ npm run card-check
 import { chromium } from 'playwright';
+import { skipIfOff } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+skipIfOff('letters', 'Letter cards');
 
 const APP = process.env.APP_URL || 'http://localhost:8091/';
 const CODE = 'abcdefgh23456789';

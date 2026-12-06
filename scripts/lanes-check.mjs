@@ -3,6 +3,7 @@
 // and a new task on the Lanes tab landing in the first lane. Every value is made up.
 //   PORT=8091 npm run serve, then: APP_URL=http://localhost:8091/ npm run lanes-check
 import { chromium } from 'playwright';
+import { OFF } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -70,7 +71,9 @@ for (const [name, viewport, scheme] of [['lanes-phone', { width: 390, height: 84
   // The move menu sends a task to Build.
   await page.click('.row[data-id="today0000001"] .text', { button: 'right' });
   await page.waitForSelector('.menu:not([hidden]) [data-move="build"]');
-  check((await page.$$eval('.menu [data-move]', (b) => b.map((x) => x.textContent))).join() === 'Today,Soon,Someday,Build,Fun,Others', name + ': the menu moves to Today, Soon, Someday, Build, Fun or Others');
+  // Someday is empty here: switched off (OFF laneSomeday) it is left out until it holds a task. Fun has one.
+  const places = OFF.has('laneSomeday') ? 'Today,Soon,Build,Fun,Others' : 'Today,Soon,Someday,Build,Fun,Others';
+  check((await page.$$eval('.menu [data-move]', (b) => b.map((x) => x.textContent))).join() === places, name + ': the menu moves to ' + places);
   await page.click('.menu [data-move="build"]');
   await sync();
   check(w.items.today0000001.section === 'build', name + ': moved to Build');

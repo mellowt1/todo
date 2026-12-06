@@ -4,8 +4,11 @@
 // shows here, and Tidy's guess lands outlined. Every value is made up.
 //   PORT=8097 npm run serve, then: APP_URL=http://localhost:8097/ npm run energy-check
 import { chromium } from 'playwright';
+import { skipIfOff } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+skipIfOff('energyDial', 'The Energy dial on Today, with Give me one and Sort');
 
 const APP = process.env.APP_URL || 'http://localhost:8097/';
 const CODE = 'abcdefgh23456789';

@@ -5,8 +5,11 @@
 // task last rated 4 or 5 is picked last. Every value is made up.
 //   PORT=8121 npm run serve, then: APP_URL=http://localhost:8121/ npm run dread-check
 import { chromium } from 'playwright';
+import { skipIfOff } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+skipIfOff('dread', 'The Dread meter');
 
 const APP = process.env.APP_URL || 'http://localhost:8121/';
 const CODE = 'abcdefgh23456789';

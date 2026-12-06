@@ -3,6 +3,9 @@
 // it as a task" puts the line back and tells the lessons loop. A plain task is only tidied.
 //   PORT=8091 npm run serve, then: APP_URL=http://localhost:8091/ npm run ask-check  (--webkit too)
 import { chromium, webkit } from 'playwright';
+import { skipIfOff } from './off.mjs';
+
+skipIfOff('desk', 'Desk (the Claude sheet)');
 
 const APP = process.env.APP_URL || 'http://localhost:8091/';
 const SHOTS = process.env.SHOTS || '';

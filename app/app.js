@@ -10,6 +10,12 @@
 (() => {
   'use strict';
 
+  /* Switched off (Paul, 2026-12-06: "hide from UI, keep data"). Nothing is deleted: the code, the hub
+   * routes and the data all stay. To bring a feature back, take its name out of this list.
+   * app.css hides the entry points ([data-off~="name"]); the guards marked OFF stop it opening itself. */
+  const OFF = new Set(['desk', 'dread', 'music', 'restless', 'archive', 'letters', 'energyDial', 'slayer', 'weekFlag', 'laneFun', 'laneSomeday']);
+  document.documentElement.dataset.off = [...OFF].join(' ');
+
   const SECTIONS = ['today', 'soon', 'someday'];
   // Lanes (2026-10-21): tasks kept apart from the three sections, all on one Lanes tab on the
   // phone (grouped), a line each in the PC sidebar. A lane is a task's section like any other.
@@ -23,6 +29,18 @@
   const LABEL = { today: 'Today', soon: 'Soon', someday: 'Someday', done: 'Done', lanes: 'Lanes', build: 'Build', fun: 'Fun', others: 'Others' };
   // Where a new task lands: the section on screen, or the first lane on the Lanes tab.
   const addTo = () => (ui.section === 'lanes' ? LANES[0] : ui.section);
+  // Fun and Someday, when OFF: gone from the tabs, the sidebar and every place picker while they
+  // hold no open task. One with a task in it (Tidy may still put one there) shows, so a task is
+  // never out of sight; so does the one on screen.
+  // Worked out on every draw (renderChrome), which follows every change to the list.
+  const HIDE_EMPTY = { someday: 'laneSomeday', fun: 'laneFun' };
+  let gonePlaces = new Set();
+  const placeShown = (s) => !gonePlaces.has(s);
+  function paintGone() {
+    const keep = new Set(Object.values(items).filter((i) => !i.done).map((i) => i.section));
+    gonePlaces = new Set(Object.keys(HIDE_EMPTY).filter((s) => OFF.has(HIDE_EMPTY[s]) && !keep.has(s) && s !== ui.section));
+    document.documentElement.dataset.gone = [...gonePlaces].join(' ');
+  }
   const EMPTY = { today: 'Nothing for today.', soon: 'Nothing coming up.', someday: 'Nothing for someday.', lanes: 'Nothing in the lanes.', build: 'No app ideas waiting.', fun: 'Nothing fun lined up yet.', others: 'Nothing for other people.' };
   const LEVELS = ['wired', 'normal', 'drained'];
   const LNAME = { wired: 'Wired', normal: 'Normal', drained: 'Drained' };
@@ -227,7 +245,8 @@
   let items = {};
   // The Dread meter's timer (see Dread): { task, name, startedAt, dread, source } or null. Up here
   // because a row draws it.
-  let run = store.get('todo.dread') || null;
+  // OFF dread: no timer here (the stored one stays stored), so a tick never says how long it took.
+  let run = OFF.has('dread') ? null : store.get('todo.dread') || null;
   // Archive's decision line (see Archive): { due: [{ task, name, section, skips }], archived }.
   let fate = Object.assign({ due: [], archived: 0 }, store.get('todo.fate') || {});
   const justAdded = new Set();
@@ -379,7 +398,7 @@
   function addTask(text) {
     text = cleanText(text);
     if (!text) return;
-    if (RESTLESS.test(text)) return addRestless(text);
+    if (isRestless(text)) return addRestless(text);
     const id = newId();
     justAdded.add(id);
     upsert({ id, text, section: addTo(), done: false, doneAt: null, pos: now() });
@@ -391,6 +410,7 @@
    * New task is not a task. It goes to the hub's list of things for spare energy, which Morning and
    * Day offer when the dial says wired; the hub reads the time, place and money from the words. */
   const RESTLESS = /^restless\s*:/i;
+  const isRestless = (t) => !OFF.has('restless') && RESTLESS.test(t); // OFF: such a line is a task like any other
   const MINS_WORDS = { 15: '15 min', 30: '30 min', 60: '1 h', 120: '2 h+' };
   function addRestless(text) {
     if (!navigator.onLine) { toast('Not added: the Restless list needs a connection.'); return null; }
@@ -469,7 +489,8 @@
       const r = await hub(API + '/api/tidy/' + code, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: typed }) }, TIDY_WAIT);
       const d = r.ok ? await r.json() : null;
       const it = items[id];
-      if (!edit && d && (d.kind === 'ask' || d.kind === 'write') && it && !it.done && it.text === typed) return toDesk(id, typed, d.kind);
+      // OFF desk: a question or a message stays on the list as a task, as typed.
+      if (!edit && !OFF.has('desk') && d && (d.kind === 'ask' || d.kind === 'write') && it && !it.done && it.text === typed) return toDesk(id, typed, d.kind);
       if (!d || !it || it.done || it.text !== typed) return;
       // Tidy also guesses the energy the task takes; it shows outlined until Paul confirms it.
       const guess = LEVELS.includes(d.energy) && !it.energy && !it.energyGuess ? { energyGuess: d.energy } : null;
@@ -721,8 +742,8 @@
       if (!loaded) { loaded = true; render(); }
       loadEnergy(); // the dial may have been set in Morning or Day
       if (++pollCount % 6 === 1) loadWaiting(); // Waiting on, about once a minute
-      if (pollCount % 3 === 1) loadDread(); // the timer, about every half minute: a start in Morning or Day
-      if (pollCount % 6 === 1) loadFate(); // Archive's line, about once a minute
+      if (pollCount % 3 === 1 && !OFF.has('dread')) loadDread(); // the timer, about every half minute: a start in Morning or Day
+      if (pollCount % 6 === 1 && !OFF.has('archive')) loadFate(); // Archive's line, about once a minute
       maybeForce();
       if (!st.queue.length) settle();
     } catch (e) {
@@ -986,7 +1007,7 @@
   }
 
   function rowHtml(it, enter) {
-    const moves = SECTIONS.map((s) =>
+    const moves = SECTIONS.filter(placeShown).map((s) =>
       '<button data-move="' + s + '"' + (s === it.section ? ' aria-current="true" tabindex="-1"' : '') + '>' + LABEL[s] + '</button>').join('');
     return '<li class="row' + (enter ? ' enter' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
       '<div class="swipe-done" aria-hidden="true"><svg class="ic ic-2" width="24" height="24"><use href="#i-check"/></svg></div>' +
@@ -1107,6 +1128,7 @@
     document.body.classList.toggle('view-list', view === 'list');
     $('title').textContent = view === 'done' ? 'Done' : LABEL[ui.section];
     document.title = view === 'done' ? 'Done' : 'To-do';
+    paintGone();
 
     for (const b of document.querySelectorAll('#switcher button')) {
       if (b.dataset.section === ui.section) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
@@ -1926,11 +1948,13 @@
     menuOn = true;
     menuOpener = anchor || row;
     expand(row, true);
-    menu.innerHTML = '<div class="meta menu-title">Move to</div>' + PLACES.map((s) =>
+    // OFF weekFlag: only a task already flagged keeps "Not this week". OFF dread: no "Start this one".
+    const extra = (!OFF.has('weekFlag') || it.week === true ? '<button class="sec sec-week" role="menuitemcheckbox" data-week aria-checked="' + (it.week === true) + '">' +
+      WEEK_ICON.replace('role="img" aria-label="This week"', 'aria-hidden="true"') + (it.week === true ? 'Not this week' : 'This week') + '</button>' : '') +
+      (!OFF.has('dread') ? '<button class="sec sec-start" role="menuitem" data-start>' + (run && run.task === it.id ? 'Stop the timer' : 'Start this one') + '</button>' : '');
+    menu.innerHTML = '<div class="meta menu-title">Move to</div>' + PLACES.filter(placeShown).map((s) =>
       '<button class="sec" role="menuitem" data-move="' + s + '"' + (s === it.section ? ' aria-current="true" aria-disabled="true"' : '') + '>' + LABEL[s] + '</button>').join('') +
-      '<div class="menu-sep"></div><button class="sec sec-week" role="menuitemcheckbox" data-week aria-checked="' + (it.week === true) + '">' +
-      WEEK_ICON.replace('role="img" aria-label="This week"', 'aria-hidden="true"') + (it.week === true ? 'Not this week' : 'This week') + '</button>' +
-      '<button class="sec sec-start" role="menuitem" data-start>' + (run && run.task === it.id ? 'Stop the timer' : 'Start this one') + '</button>';
+      (extra ? '<div class="menu-sep"></div>' + extra : '');
     rest(menu); // a menu still leaving comes back
     menu.classList.remove('leaving');
     menu.hidden = false;
@@ -2213,7 +2237,7 @@
   // The label crossfades only when its words change.
   function capLabel() {
     const l = $('capLabel');
-    const t = RESTLESS.test(capInput.value.trim()) ? 'Adds to the Restless list' : (capAdded.length ? 'Added to ' : 'Adds to ') + LABEL[addTo()];
+    const t = isRestless(capInput.value.trim()) ? 'Adds to the Restless list' : (capAdded.length ? 'Added to ' : 'Adds to ') + LABEL[addTo()];
     if (l.textContent === t) return;
     l.textContent = t;
     if (!$('capture').hidden) play(l, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press, easing: 'ease' });
@@ -2271,7 +2295,7 @@
       e.preventDefault();
       const v = cleanText(capInput.value);
       if (!v) return closeCapture(); // Return on an empty field means finished
-      const rest = RESTLESS.test(v);
+      const rest = isRestless(v);
       const id = addTask(v);
       capInput.value = '';
       if (rest) { capLabel(); if (id) say('Sent to the Restless list.'); return; } // the toast says what the hub made of it
@@ -2337,7 +2361,7 @@
     const row = list.querySelector('.row[data-id="' + id + '"]');
     if (!it || leaving.has(id) || (row && gone(row))) return; // a task about to leave does not open
     editId = id;
-    editFrom = { id, section: it.section, pos: it.pos, text: it.text };
+    editFrom = { id, section: it.section, pos: it.pos, text: it.text, week: it.week === true };
     editText.value = it.text.replace(INTAKE_MARK, ''); // the mark stays on the task, not in the box
     showFrom(it);
     $('editApply').hidden = !isApply(it);
@@ -2528,7 +2552,9 @@
         ' aria-label="' + head[k] + ': ' + (v.say || v.html.replace(/<[^>]+>/g, '')) + (v.fixed ? '' : '. Tap to change, or swipe sideways') + '"' + (v.fixed ? ' aria-disabled="true"' : '') + '>' +
         '<span class="val"><span>' + v.html + '</span></span></button>';
     }).join('') +
-      '<button type="button" class="chip' + (it.week === true ? ' week-on' : ' off') + (pulse === 'week' ? ' pulse' : '') + '" data-k="week" aria-pressed="' + (it.week === true) + '">This week</button>';
+      // OFF weekFlag: the chip shows only for a task that came in flagged, so the flag can still come off.
+      (!OFF.has('weekFlag') || it.week === true || (editFrom && editFrom.week)
+        ? '<button type="button" class="chip' + (it.week === true ? ' week-on' : ' off') + (pulse === 'week' ? ' pulse' : '') + '" data-k="week" aria-pressed="' + (it.week === true) + '">This week</button>' : '');
   }
   function chipBox(k) { return $('editChips').querySelector('.chip-opts[data-k="' + k + '"]'); }
   function openChip(k) {
@@ -2570,8 +2596,9 @@
     const before = chipVal(k, it).html;
     let target = null;
     if (k === 'place') {
-      const i = Math.max(0, PLACE_ORDER.indexOf(it.section));
-      const next = PLACE_ORDER[(i + d + PLACE_ORDER.length) % PLACE_ORDER.length];
+      const order = PLACE_ORDER.filter(placeShown);
+      const i = Math.max(0, order.indexOf(it.section));
+      const next = order[(i + d + order.length) % order.length];
       target = $('editChips').querySelector('[data-k="place"] .seg button[data-section="' + next + '"]');
     } else if (k === 'energy') {
       const i = LEVELS.indexOf(it.energy);
@@ -2801,7 +2828,7 @@
     } catch (e) { /* a letter opens in the edit sheet until the list arrives */ }
   }
   function openTask(id) {
-    if (cardIds.has(id)) openCard(id);
+    if (cardIds.has(id) && !OFF.has('letters')) openCard(id); // OFF: a letter's task opens in the edit sheet
     else openEdit(id);
   }
   async function openCard(id) {
@@ -3024,7 +3051,7 @@
     openSheet($('apply'), 0, null);
     $('apClose').focus({ preventScroll: true });
     loadApply(id);
-    loadSkills(id);
+    if (!OFF.has('slayer')) loadSkills(id);
   }
 
   /* Skills gap (paul-hub src/skills.js): "Track this role" has Claude read the vacancy and check it
@@ -3053,6 +3080,7 @@
     if (apId === id) renderApply();
   }
   function skillsHtml() {
+    if (OFF.has('slayer')) return ''; // OFF: the Apply sheet without its Skills gap block
     const top = '<div class="ap-skills"><span class="meta">Skills gap</span>';
     if (!sk || sk.loading) return top + '<p class="ap-wait sk-wait">Loading…</p></div>';
     if (sk.error) return top + '<p class="ap-say">' + esc(sk.error) + '</p><button class="card-done" data-act="skreload">Try again</button></div>';
@@ -3205,6 +3233,7 @@
     }, 300);
   }
   function openAsk(item) {
+    if (OFF.has('desk')) return;
     askItem = item;
     renderAsk();
     openSheet($('ask'), 0, null);
@@ -3296,7 +3325,7 @@
   const unsorted = () => Object.values(items).filter((i) => !i.done && !LEVELS.includes(i.energy));
 
   function renderEnergy() {
-    const on = view === 'list' && ui.section === 'today' && loaded;
+    const on = view === 'list' && ui.section === 'today' && loaded && !OFF.has('energyDial');
     $('energy').hidden = !on;
     if (!on) return;
     const level = levelOn();
@@ -3423,7 +3452,7 @@
     $('pickBody').innerHTML = html;
   }
   function openPick() {
-    if (!levelOn()) return;
+    if (!levelOn() || OFF.has('energyDial')) return;
     pickSkip = [];
     pickStep = 'pick';
     pickErr = null;
@@ -3696,6 +3725,7 @@
     } catch (e) { /* they stay blank; Paul can still pick */ }
   }
   function openSort(forced) {
+    if (OFF.has('energyDial')) return;
     const list = unsortedOpen();
     if (!list.length) return;
     sortForced = forced === true;
@@ -3716,7 +3746,7 @@
   // Too much left pending: the stack opens by itself (Sort first, then Waiting on) and stays until done.
   function maybeForce() {
     if (noForce || !loaded || view !== 'list' || modals.size || document.hidden) return;
-    if (unsortedOpen().length >= FORCE_SORT) { openSort(true); return; }
+    if (!OFF.has('energyDial') && unsortedOpen().length >= FORCE_SORT) { openSort(true); return; }
     if (waiting.items.filter((w) => w.chaseDue).length >= FORCE_WAIT) openWaitList(true);
   }
 
@@ -3758,7 +3788,7 @@
 
   function renderRun() {
     renderOffer();
-    const on = !!run && view === 'list' && ui.section === 'today' && loaded;
+    const on = !!run && view === 'list' && ui.section === 'today' && loaded && !OFF.has('dread');
     $('running').hidden = !on;
     if (!on) return;
     const it = items[run.task];
@@ -3811,7 +3841,7 @@
   // Start a timer on one task, from the edit sheet or the move menu: the same sheet, at the question.
   function startFor(id, opener) {
     const it = items[id];
-    if (!it || it.done) return;
+    if (!it || it.done || OFF.has('dread')) return;
     pickStep = 'ask';
     pickErr = null;
     renderPick({ it, level: null, only: true });
@@ -3835,7 +3865,7 @@
     if (pickShown) { renderPick(pickShown); if (pickStep === 'started') $('pickBody').querySelector('[data-act="close"]').focus({ preventScroll: true }); else focusChips(); }
   }
   function rateFor() {
-    if (!run) return;
+    if (!run || OFF.has('dread')) return;
     pickStep = 'ask';
     pickErr = null;
     renderPick({ it: items[run.task] || { id: run.task, text: run.name, section: 'today' }, level: null, only: true, rate: true });
@@ -3934,7 +3964,7 @@
     if (!$('sound').hidden) renderSoundKeep();
   }
   async function loadSound() {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine || OFF.has('music')) return;
     try {
       const r = await hub(API + '/api/soundtrack/' + code, { cache: 'no-store' });
       if (r.ok) takeLists((await r.json()).lists);
@@ -3954,7 +3984,7 @@
     $('musicBtn').setAttribute('aria-label', on ? 'Music, ' + LNAME[level] + ': ' + sound[level][0].title : 'Music');
   }
   function renderOffer() {
-    const on = !!offer && !!run && offer.startedAt === run.startedAt && view === 'list' && ui.section === 'today' && loaded;
+    const on = !!offer && !!run && offer.startedAt === run.startedAt && view === 'list' && ui.section === 'today' && loaded && !OFF.has('music') && !OFF.has('dread');
     $('runOffer').hidden = !on;
     $('running').classList.toggle('has-offer', on);
     if (!on) return;
@@ -3976,7 +4006,7 @@
     hub(API + '/api/spotify/' + code + '/play', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ uri, kind: KIND }), keepalive: true }, OUT_WAIT).catch(() => {});
   }
   async function loadSpotify() {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine || OFF.has('music')) return;
     try {
       const r = await hub(API + '/api/spotify/' + code, { cache: 'no-store' });
       if (!r.ok) return;
@@ -4103,6 +4133,7 @@
   }
   function newAdd(level) { peekFor = ''; return { level, url: '', title: '', needName: false, err: '', busy: false }; }
   function openSound() {
+    if (OFF.has('music')) return;
     soundAdd = null;
     if (!soundMake || !soundMake.busy) soundMake = null;
     soundFx = { stagger: true };
@@ -4306,7 +4337,7 @@
     return d;
   }
   async function loadFate() {
-    if (!navigator.onLine) return;
+    if (!navigator.onLine || OFF.has('archive')) return;
     try {
       const r = await hub(API + '/api/archive/' + code, { cache: 'no-store' });
       if (!r.ok) return;
@@ -4320,9 +4351,9 @@
   const fateNow = () => fate.due.find((f) => items[f.task] && !items[f.task].done && !(run && run.task === f.task)) || null;
   function renderFate() {
     const f = fateNow();
-    const on = !!f && view === 'list' && ui.section === 'today' && loaded;
+    const on = !!f && view === 'list' && ui.section === 'today' && loaded && !OFF.has('archive');
     $('fate').hidden = !on;
-    $('archivedBtn').hidden = !fate.archived;
+    $('archivedBtn').hidden = !fate.archived || OFF.has('archive');
     $('archivedBtn').textContent = 'Archived (' + fate.archived + ')';
     if (!on) { $('fateNote').hidden = true; $('fateAsk').hidden = false; return; }
     const name = nameParts(items[f.task]).name;
@@ -4408,6 +4439,7 @@
     }
   }
   function openArchived() {
+    if (OFF.has('archive')) return;
     renderArchived();
     openSheet($('archived'), 0, $('archivedBtn'));
     $('archivedClose').focus({ preventScroll: true });
@@ -4692,7 +4724,11 @@
     }
     const k = e.key;
     if (k === 'n' || k === 'N') { e.preventDefault(); openAdd(); return; }
-    if (k === '1' || k === '2' || k === '3') { setSection(SECTIONS[Number(k) - 1]); say(LABEL[SECTIONS[Number(k) - 1]]); return; }
+    if (k === '1' || k === '2' || k === '3') {
+      const s = SECTIONS[Number(k) - 1];
+      if (placeShown(s)) { setSection(s); say(LABEL[s]); }
+      return;
+    }
     if (k === '4') { setSection(desk.matches ? LANES[0] : 'lanes'); say(LABEL[ui.section]); return; }
     if (k === 'ArrowDown' || k === 'ArrowUp') {
       const rs = rows();
@@ -4737,7 +4773,7 @@
   const readPill = $('reading');
   let readingN = 0;
 
-  function pickFiles() { fileIn.value = ''; fileIn.click(); }
+  function pickFiles() { if (OFF.has('letters')) return; fileIn.value = ''; fileIn.click(); }
   fileIn.addEventListener('change', () => { if (fileIn.files.length) readFiles(Array.from(fileIn.files)); });
   $('capClip').addEventListener('click', pickFiles);
   $('inlineClip').addEventListener('click', pickFiles);
@@ -4865,12 +4901,14 @@
   // carry their own type and are not files.
   const mainEl = document.querySelector('main');
   const hasFiles = (e) => !!e.dataTransfer && Array.from(e.dataTransfer.types).includes('Files');
-  mainEl.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); mainEl.classList.add('drop-files'); } });
+  // OFF letters: a dropped file is taken (so the tab does not open it) and nothing is read.
+  mainEl.addEventListener('dragover', (e) => { if (hasFiles(e)) { e.preventDefault(); if (!OFF.has('letters')) mainEl.classList.add('drop-files'); } });
   mainEl.addEventListener('dragleave', (e) => { if (!mainEl.contains(e.relatedTarget)) mainEl.classList.remove('drop-files'); });
   mainEl.addEventListener('drop', (e) => {
     if (!hasFiles(e)) return;
     e.preventDefault();
     mainEl.classList.remove('drop-files');
+    if (OFF.has('letters')) return;
     readFiles(Array.from(e.dataTransfer.files));
   });
 

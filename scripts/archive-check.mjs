@@ -4,8 +4,11 @@
 // Done and Restore tells the hub. Every value is made up.
 //   PORT=8121 npm run serve, then: APP_URL=http://localhost:8121/ npm run archive-check
 import { chromium } from 'playwright';
+import { skipIfOff } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+
+skipIfOff('archive', 'Archive (the line on Today and the Archived ledger)');
 
 const APP = process.env.APP_URL || 'http://localhost:8121/';
 const CODE = 'abcdefgh23456789';

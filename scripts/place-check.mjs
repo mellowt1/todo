@@ -4,6 +4,7 @@
 // tells the hub (lessons "moved", with the typed line), also after a reload. Every value is made up.
 //   PORT=8097 npm run serve, then: APP_URL=http://localhost:8097/ npm run place-check
 import { chromium } from 'playwright';
+import { OFF } from './off.mjs';
 import { fileURLToPath } from 'node:url';
 
 const APP = process.env.APP_URL || 'http://localhost:8091/';
@@ -115,12 +116,15 @@ for (const [name, viewport] of [['place-phone', { width: 390, height: 844 }], ['
   await page.click(`.row[data-id="${psych.id}"] .text`);
   await page.waitForSelector('#edit:not([hidden])');
   await page.click('#chipRow [data-k="place"]');
-  await page.click('#editSeg [data-section="someday"]');
+  // Someday is empty again after the Undo above: switched off (OFF laneSomeday) the sheet leaves it out, so Soon.
+  const to = OFF.has('laneSomeday') ? 'soon' : 'someday';
+  check(OFF.has('laneSomeday') ? !(await page.isVisible('#editSeg [data-section="someday"]')) : true, name + ': an empty Someday is not offered when switched off');
+  await page.click('#editSeg [data-section="' + to + '"]');
   await page.click('#editClose');
   await sync();
-  check(items[psych.id].section === 'someday' && items[psych.id].appt === null, name + ': moved to Someday it is no appointment any more');
+  check(items[psych.id].section === to && items[psych.id].appt === null, name + ': moved to ' + to + ' it is no appointment any more');
   const off = taught.filter((t) => t.kind === 'moved').at(-1);
-  check(off && off.before === 'Psychologist visit [today, appointment]' && off.after === 'Psychologist visit [someday]', name + ': and the hub hears it ' + JSON.stringify(off));
+  check(off && off.before === 'Psychologist visit [today, appointment]' && off.after === 'Psychologist visit [' + to + ']', name + ': and the hub hears it ' + JSON.stringify(off));
   check(errors.length === 0, name + ': no page errors ' + errors.join('; '));
   await ctx.close();
 }

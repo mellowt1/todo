@@ -4,6 +4,7 @@
 //   npm run check:webkit    WebKit, screenshots in screenshots/webkit/
 // APP_URL and API_URL point it at other servers. Uses the dev values in worker/.dev.vars. Never the real code.
 import { chromium, webkit } from 'playwright';
+import { OFF } from './off.mjs';
 import { readFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
@@ -152,6 +153,8 @@ await step('swipe left reveals Today, Soon, Someday; tap moves with toast', asyn
   await t.drag(r, -220);
   await page.waitForTimeout(300);
   assert.ok(await r.evaluate((el) => el.classList.contains('swipe-l')));
+  // Someday is empty here: switched off (app.js OFF) it is not offered until it holds a task.
+  assert.equal(await r.locator('.swipe-move button[data-move="someday"]').count(), OFF.has('laneSomeday') ? 0 : 1);
   await shot(page, 'phone-move-reveal-light');
   await r.locator('.swipe-move button[data-move="soon"]').click();
   await until(async () => (await page.textContent('#toastText')) === 'Moved to Soon.', 3000, 'move toast');
@@ -165,7 +168,18 @@ await step('long press opens the move menu', async () => {
   await t.longPress(row(page, 'Renew the museum card'));
   await page.waitForSelector('#menu:not([hidden])');
   await shot(page, 'phone-long-press-menu-light');
-  await page.click('#menu button[data-move="someday"]');
+  if (OFF.has('laneSomeday')) {
+    // Switched off (app.js OFF): an empty Someday is not offered. The task goes there from the hub's
+    // side instead (as Tidy may put one there), and from then on Someday shows again.
+    assert.equal(await page.locator('#menu button[data-move="someday"]').count(), 0);
+    assert.ok(await page.isHidden('#switcher button[data-section="someday"]'));
+    await page.keyboard.press('Escape');
+    const it = (await getList()).find((i) => i.text === 'Renew the museum card');
+    await postOps([{ op: 'upsert', item: Object.assign({}, it, { section: 'someday', pos: Date.now(), updatedAt: Date.now() }) }]);
+    await page.reload();
+    await page.waitForSelector('#list .row:not(.skeleton)');
+    assert.ok(await page.isVisible('#switcher button[data-section="someday"]'));
+  } else await page.click('#menu button[data-move="someday"]');
   await until(async () => !(await openTexts(page)).includes('Renew the museum card'), 3000, 'row to leave');
   await serverHas((i) => i.text === 'Renew the museum card' && i.section === 'someday', 'move on server');
 });
@@ -386,8 +400,15 @@ await ctx.close();
     await p.waitForSelector('.drow');
     await shot(p, 'phone-done-history-dark');
     await p.click('#closeDone');
-    await p.click('#switcher button[data-section="someday"]');
-    await shot(p, 'phone-empty-someday-dark');
+    if (OFF.has('laneSomeday')) {
+      // Switched off (app.js OFF): Someday is empty now, so it is not a tab. Lanes shows its empty state instead.
+      assert.ok(await p.isHidden('#switcher button[data-section="someday"]'));
+      await p.click('#switcher button[data-section="lanes"]');
+      await shot(p, 'phone-empty-lanes-dark');
+    } else {
+      await p.click('#switcher button[data-section="someday"]');
+      await shot(p, 'phone-empty-someday-dark');
+    }
   });
   await dctx.close();
 }
