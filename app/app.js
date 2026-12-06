@@ -2188,28 +2188,37 @@
     let s = null;
     let back = [];   // the snap-back glides
     sheet.addEventListener('pointerdown', (e) => {
-      if (desk.matches || closingSheets.has(sheet) || e.target.closest('textarea, input, button, select, a, label, .stage, .chip-opts, .sheet-body.scrolls')) return;
-      for (const a of back) a.cancel();
-      back = [];
-      s = { y0: e.clientY, dy: 0, pid: e.pointerId, h: sheet.offsetHeight, pts: [] };
-      sample(s.pts, 0);
-      // The entry is over; ended here it can not replay when the drag lets go.
-      for (const a of sheet.getAnimations()) if (a.animationName) a.finish();
-      try { sheet.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      sheet.classList.add('dragging');
+      if (desk.matches || closingSheets.has(sheet) || e.target.closest('textarea, input, button, select, a, label, summary, .stage, .chip-opts, .sheet-body.scrolls')) return;
+      s = { x0: e.clientX, y0: e.clientY, dy: 0, pid: e.pointerId, h: 0, pts: [], on: false };
     });
     sheet.addEventListener('pointermove', (e) => {
       if (!s || e.pointerId !== s.pid) return;
-      s.dy = Math.max(0, e.clientY - s.y0);
+      const dy = e.clientY - s.y0;
+      if (!s.on) {
+        // A tap stays a tap (a summary, a line of text): the drag starts once the finger has gone
+        // 6 px down, and a sideways move is not a drag at all.
+        if (Math.abs(e.clientX - s.x0) > Math.max(6, dy)) { s = null; return; }
+        if (dy < 6) return;
+        s.on = true;
+        s.h = sheet.offsetHeight;
+        for (const a of back) a.cancel();
+        back = [];
+        // The entry is over; ended here it can not replay when the drag lets go.
+        for (const a of sheet.getAnimations()) if (a.animationName) a.finish();
+        try { sheet.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+        sheet.classList.add('dragging');
+      }
+      s.dy = Math.max(0, dy);
       sample(s.pts, s.dy);
       sheet.style.transform = 'translateY(' + s.dy + 'px)';
       scrim.style.opacity = String(Math.max(0, 1 - s.dy / Math.max(1, s.h)));
     });
     const end = () => {
-      if (!s) return;
-      sheet.classList.remove('dragging');
-      const close = s.dy > 70 || (s.dy > 16 && speed(s.pts) > 0.5);
+      const was = s;
       s = null;
+      if (!was || !was.on) return; // a tap
+      sheet.classList.remove('dragging');
+      const close = was.dy > 70 || (was.dy > 16 && speed(was.pts) > 0.5);
       // Closing goes on from where the finger left it (closeSheet starts from the current transform).
       if (close) { scrim.click(); if (closingSheets.has(sheet) || wrap.hidden) return; }
       const from = sheet.style.transform;

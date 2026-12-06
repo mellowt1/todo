@@ -48,7 +48,9 @@ for (const [name, viewport] of [['tidy-phone', { width: 390, height: 844 }], ['t
   check(asked.join() === 'call gemeente abt parking permit frday', name + ': asked once with the typed text');
   const row = page.locator('.row', { hasText: 'Call the gemeente' });
   check((await row.locator('.tdue').textContent()) !== '', name + ': date label shows');
-  check((await page.textContent('#toastText')) === 'Tidied.', name + ': toast says Tidied.');
+  // A tidy that lands while the add sheet is still gliding in waits for the sheet to close (capTidied).
+  await page.waitForFunction(() => document.getElementById('toastText').textContent !== '', null, { timeout: 3000 }).catch(() => {});
+  check((await page.textContent('#toastText')) === 'Tidied.', name + ': toast says Tidied. ' + await page.textContent('#toastText'));
   await page.click('#toast button');
   await page.waitForFunction(() => [...document.querySelectorAll('.row .tname')].some((e) => e.textContent === 'call gemeente abt parking permit frday'), null, { timeout: 3000 });
   check(true, name + ': Undo puts the typed text back');

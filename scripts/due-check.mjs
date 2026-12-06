@@ -81,7 +81,7 @@ for (const [name, viewport, scheme] of [['due-phone', { width: 390, height: 844 
   // Tick the undated ones off: the label goes with them.
   for (const id of ['soonplain001', 'soonplain002']) {
     await page.click(`.row[data-id="${id}"] .circle`);
-    await page.waitForTimeout(900);
+    await page.waitForTimeout(1200); // the kit's tick: draw, hold half a second, then close the gap
   }
   const after = await order(page);
   check(!after.some((x) => x.startsWith('label:')), name + ': no label once Soon has only dated tasks ' + JSON.stringify(after));
