@@ -239,6 +239,10 @@
   const KEY = 'todo.v1.' + code;
   const ui = Object.assign({ section: 'today', nudged: false, installOff: false }, store.get('todo.ui') || {});
   const saveUi = () => store.set('todo.ui', ui);
+  // Waiting on (the Waiting section below): the hub's list, read here early because Today's chase
+  // rows draw from it (Phase 3).
+  let waiting = Object.assign({ items: [], open: 0, due: 0, names: [] }, store.get('todo.waiting') || {});
+  const SNOOZE_DAYS = 3;
   const saved = store.get(KEY);
   const st = saved && typeof saved === 'object'
     ? { server: saved.server || {}, rev: saved.rev || 0, queue: Array.isArray(saved.queue) ? saved.queue : [] }
@@ -385,8 +389,9 @@
     const wk = (it) => (section === 'soon' && it.week === true ? 0 : 1);
     // Today: a task whose day has passed is pinned on top (Phase 3), oldest first, until it is done or
     // moved; then an appointment with no date yet (2026-11-04), so it is seen until it has one.
+    // A chase that is due comes next (Phase 3), as on the kit's Today.
     const day = end.slice(0, 10);
-    const pin = (it) => (section !== 'today' ? 2 : (key.get(it.id) || '~').slice(0, 10) < day ? 0 : undatedAppt(it) ? 1 : 2);
+    const pin = (it) => (section !== 'today' ? 3 : (key.get(it.id) || '~').slice(0, 10) < day ? 0 : chaseOf(it) ? 1 : undatedAppt(it) ? 2 : 3);
     // Others: person by person (A to Z, no name last), each person's tasks sorted as usual.
     const who = (it) => (section === 'others' ? personOf(it).toLowerCase() || '￿' : '');
     return rows.sort((a, b) => {
@@ -967,22 +972,38 @@
     const words = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff < 0 && diff > -7 ? DAYS[t.getDay()] : t.getDate() + ' ' + MONTHS[t.getMonth()];
     return { words, state: diff < 0 ? ' late' : diff === 0 ? ' now' : '' }; // due now red with a dot, later grey
   }
+  // A chase in Today (Phase 3): the task the hub made when a Waiting on item came due
+  // (worker/src/waiting.js), with its item; null for any other task. Today only, so the Others
+  // lane's chases for someone else stay as they are.
+  function chaseOf(it) {
+    if (!it || it.done || it.section !== 'today' || !it.waiting) return null;
+    return waiting.items.find((w) => w.id === it.waiting) || null;
+  }
+  function waitedWords(w) {
+    const n = Math.round((Date.parse(ymd(new Date(now()))) - Date.parse(w.since)) / 864e5);
+    return isNaN(n) ? 'Waiting' : n < 1 ? 'Waiting since today' : 'Waiting ' + n + (n === 1 ? ' day' : ' days');
+  }
   const skillSlot = (it) => { const ps = paysAt(it); return '<span class="tskill" title="' + paysTitle(ps) + '">' + skillImg(ps[0].skill) + '</span>'; };
   // withSkill false: the caller puts the skill in a column of its own (Done rows).
   function textHtml(it, withSkill = true) {
     const p = nameParts(it);
+    const w = chaseOf(it);
     let meta = '';
     if (it.week === true && !it.done && it.section !== 'soon') meta += WEEK_ICON; // Soon has its group
     if (it.repeat && !it.done) meta += REPEAT_ICON;
     if (p.due) { const d = dueLabel(p.due); meta += '<span class="tdue' + (it.done ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + d.words + (p.time ? ' ' + p.time : '') + '</span>'; }
     else if (undatedAppt(it)) meta += '<span class="tdue nodate" title="An appointment: write its day in the task">No date yet</span>';
     // The confirmed energy level, a small battery (a guess shows only in the edit sheet).
-    if (withSkill && !it.done && LEVELS.includes(it.energy)) meta += '<span class="tbatt" title="' + LNAME[it.energy] + ' energy">' + battSvg(it.energy, LNAME[it.energy] + ' energy') + '</span>';
+    if (withSkill && !it.done && !w && LEVELS.includes(it.energy)) meta += '<span class="tbatt" title="' + LNAME[it.energy] + ' energy">' + battSvg(it.energy, LNAME[it.energy] + ' energy') + '</span>';
     // One slot at the right: the skill the task pays most into (a letter's Defence, an Apply's Slayer).
-    if (withSkill) meta += skillSlot(it);
+    // A chase leaves the slot to its Snooze (the tick still pays the same).
+    if (withSkill && !w) meta += skillSlot(it);
     // In Others the person's name is the head above, so the row leaves it out (the text keeps it).
     const shown = it.section === 'others' && !it.done && personOf(it) ? p.name.replace(FOR_WHOM, '') : p.name;
-    return '<span class="tname">' + esc(shown) + '</span>' + (meta ? '<span class="tmeta">' + meta + '</span>' : '');
+    // A chase: who to chase, and how long it has waited under it (the full text stays in the task).
+    const name = w ? '<span class="tname tchase"><span>' + esc('Chase ' + w.who) + '</span><span class="tsub">' + waitedWords(w) + '</span></span>'
+      : '<span class="tname">' + esc(shown) + '</span>';
+    return name + (meta ? '<span class="tmeta">' + meta + '</span>' : '');
   }
 
   function dayLabel(t) {
@@ -1017,13 +1038,15 @@
   function rowHtml(it, enter) {
     const moves = SECTIONS.filter(placeShown).map((s) =>
       '<button data-move="' + s + '"' + (s === it.section ? ' aria-current="true" tabindex="-1"' : '') + '>' + LABEL[s] + '</button>').join('');
-    return '<li class="row' + (enter ? ' enter' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
+    const w = chaseOf(it);
+    return '<li class="row' + (enter ? ' enter' : '') + (w ? ' chase' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
       '<div class="swipe-done" aria-hidden="true"><svg class="ic ic-2" width="24" height="24"><use href="#i-check"/></svg></div>' +
       '<div class="swipe-move"><span class="move-group">' + moves + '</span></div>' +
       '<div class="row-inner">' +
       '<button class="circle" aria-label="Mark done" aria-describedby="t-' + it.id + '"><svg class="ic ic-2" width="16" height="16"><use href="#i-check"/></svg></button>' +
       '<div class="text" id="t-' + it.id + '" role="button">' + textHtml(it) + '</div>' +
       linkHtml(it) +
+      (w ? '<button class="wsnooze" data-snooze="' + esc(w.id) + '" aria-label="Snooze ' + SNOOZE_DAYS + ' days" aria-describedby="t-' + it.id + '">Snooze ' + SNOOZE_DAYS + ' d</button>' : '') +
       '<button class="move-btn" aria-label="Move task" aria-describedby="t-' + it.id + '" aria-haspopup="menu" aria-expanded="false"><svg class="ic" width="20" height="20"><use href="#i-move"/></svg></button>' +
       '</div></li>';
   }
@@ -1891,6 +1914,8 @@
       return; // the browser opens it
     }
     if (revealed === row) { closeReveal(); return; }
+    const sn = e.target.closest('.wsnooze');
+    if (sn) { if (!sn.disabled) snoozeChase(sn); return; }
     if (e.target.closest('.circle')) { completeRow(row); return; }
     if (e.target.closest('.move-btn')) { openMenu(row, e.target.closest('.move-btn')); return; }
     openTask(row.dataset.id);
@@ -4489,7 +4514,6 @@
    * in the edit sheet (ticks the task off), a line on Soon that opens the list (They answered,
    * Snooze), and "did they answer?" when a chase task is ticked. Every write needs a connection. */
   let pollCount = 0;
-  let waiting = Object.assign({ items: [], open: 0, due: 0, names: [] }, store.get('todo.waiting') || {});
   const CHANNEL = { email: 'Email', phone: 'Phone', letter: 'Letter', 'in-person': 'In person' };
   async function loadWaiting() {
     if (!navigator.onLine) return;
@@ -4500,7 +4524,7 @@
       if (!Array.isArray(d.items)) return;
       waiting = { items: d.items, open: d.open, due: d.due, names: d.names || [] };
       store.set('todo.waiting', waiting);
-      renderChrome();
+      render(); // Today's chase rows read it
       maybeForce();
     } catch (e) { /* the last copy stays */ }
   }
@@ -4509,6 +4533,21 @@
     const d = await r.json().catch(() => null);
     if (!r.ok) throw new Error((d && d.error) || 'status ' + r.status);
     return d;
+  }
+  // Snooze 3 d on a chase in Today: the Waiting on list's snooze. The hub takes the chase task off
+  // and chases again in 3 days; the row leaves with the next read.
+  async function snoozeChase(b) {
+    if (!navigator.onLine) { toast('Needs a connection.'); return; }
+    b.disabled = true;
+    try {
+      await waitPost('/' + b.dataset.snooze, { action: 'snooze', days: SNOOZE_DAYS });
+      toast('Snoozed ' + SNOOZE_DAYS + ' days.');
+      poll();
+    } catch (e) {
+      toast('Could not save that. Try again.');
+      b.disabled = false;
+    }
+    loadWaiting();
   }
   function renderWaitLine() {
     const on = view === 'list' && ui.section === 'soon' && loaded && waiting.open > 0;
@@ -4595,7 +4634,6 @@
    * swipe or on close, so Undo can take the last one back. With FORCE_WAIT or more chases due,
    * it opens by itself with those and only lets go when each has been swiped. */
   const FORCE_WAIT = 3;
-  const SNOOZE_DAYS = 3;
   let waitForced = false;
   let waitPending = null; // { id, body, timer }: the last swipe, not yet told to the hub
   const waitMeta = (w) => [w.forWhom ? 'For ' + esc(w.forWhom) : '', CHANNEL[w.channel], 'since ' + shortDay(w.since), w.chases ? (w.chases === 1 ? 'chased once' : 'chased ' + w.chases + ' times') : '', w.chaseDue ? '<b class="wr-due">Chase due</b>' : 'chase on ' + shortDay(w.nextChase)].filter(Boolean).join(' · ');

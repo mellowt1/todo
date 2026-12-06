@@ -204,6 +204,19 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
 .dbtn .tskill { align-self: flex-start; padding-top: 3px; }
 /* Today cleared with its rewards: the block starts higher so the list of skills fits above the switcher. */
 .empty.all-done:has(.rewards:not([hidden])) { margin-top: max(24px, calc(96px - var(--top))); }
+/* A chase that is due (Phase 3): who to chase, how long it has waited with the sage needs-you dot,
+   and Snooze 3 d in a sage outline (app.js chaseOf). */
+.row .text .tname.tchase { display: flex; flex-direction: column; gap: 2px; }
+.tsub { display: flex; align-items: center; gap: 6px; font-size: var(--fs-meta); color: var(--secondary); }
+.tsub::before { content: ""; flex-shrink: 0; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--accent); }
+.row.chase .row-inner { align-items: center; }
+.wsnooze {
+  position: relative; flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: var(--r-pill);
+  box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-text); font-size: 14px; font-weight: 600; white-space: nowrap;
+}
+.wsnooze::after { content: ""; position: absolute; inset: -4px 0; } /* 44px to tap */
+.wsnooze:disabled { opacity: 0.45; }
+.wsnooze:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .tdue { color: var(--secondary); font-size: var(--fs-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* Soon is amber, passed is red: the same two colours as a letter card's days left. */
 /* Due now (today) and passed: the shared red with a filled dot. A later date stays grey. */
