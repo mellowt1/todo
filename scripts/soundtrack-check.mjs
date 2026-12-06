@@ -7,7 +7,7 @@
 // timer shows "Music for this?" until Not now or Play. Every playlist and task is made up.
 //   PORT=8121 npm run serve, then: APP_URL=http://localhost:8121/ npm run soundtrack-check
 import { chromium } from 'playwright';
-import { skipIfOff } from './off.mjs';
+import { skipIfOff, OFF } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -108,6 +108,13 @@ for (const [name, viewport, scheme] of [['soundtrack-phone', { width: 390, heigh
   const poll = async (n = 3) => { for (let i = 0; i < n; i++) { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(300); } };
   const openMusic = async () => { await tap('#musicBtn'); await page.waitForSelector('#sound:not([hidden]) .mu-level'); await page.waitForTimeout(450); };
   const closeMusic = async () => { if (phone) await tap('#soundClose'); else await page.keyboard.press('Escape'); await page.waitForSelector('#sound', { state: 'hidden' }); };
+  // The level: the dial on Today when it is on; with the dial switched off (Phase 1) the level is set
+  // elsewhere, so the mocked hub changes it and the page picks it up on its next look.
+  const setLevel = async (level) => {
+    if (!OFF.has('energyDial')) { await tap('#energySeg [data-level="normal"]'); return; }
+    w.state = level ? { level, setAt: new Date().toISOString(), until: new Date(Date.now() + 4 * 3600e3).toISOString(), source: 'morning' } : { level: null, setAt: null, until: null, source: null };
+    await poll();
+  };
   const rows = (level) => page.locator(`#soundBody .mu-level[aria-label="${level}"] .mu-name`).allTextContents();
 
   // Today: no Play card any more, the note at the top is green (Drained has music).
@@ -134,7 +141,7 @@ for (const [name, viewport, scheme] of [['soundtrack-phone', { width: 390, heigh
   check(sp1 && sp1.uri === 'spotify:playlist:' + P.rain && sp1.kind === (phone ? 'phone' : 'computer'), name + ': the hub starts it on this ' + (phone ? 'phone' : 'computer') + ' ' + JSON.stringify(sp1));
 
   // Normal has none: the note is grey; Add link reads the name, refuses an album.
-  await tap('#energySeg [data-level="normal"]');
+  await setLevel('normal');
   await page.waitForTimeout(400);
   check(!(await page.evaluate(() => document.getElementById('musicBtn').classList.contains('on'))), name + ': Normal has no music: the note is grey');
   await openMusic();
@@ -204,6 +211,8 @@ for (const [name, viewport, scheme] of [['soundtrack-phone', { width: 390, heigh
   await page.screenshot({ path: file(name + '-made') });
   await closeMusic();
 
+  // A timer runs and the hub offers music (only while the Dread timer is on).
+  if (!OFF.has('dread')) {
   // A timer runs and the hub offers music: Not now ends it.
   const startedAt = new Date(Date.now() - 60e3).toISOString();
   w.running = { task: 'todaylamp001', name: 'Return the lamp', startedAt, dread: 3, source: 'todo', mins: 1, level: 'normal' };
@@ -229,9 +238,10 @@ for (const [name, viewport, scheme] of [['soundtrack-phone', { width: 390, heigh
   const fromOffer = last('played');
   check(fromOffer && fromOffer.from === 'offer' && fromOffer.startedAt === s2 && fromOffer.level === 'normal', name + ': Play from the offer ' + JSON.stringify(fromOffer));
   check(!(await page.isVisible('#runOffer')), name + ': the offer goes after Play');
+  }
 
   // No level: the note stays, grey.
-  await tap('#energySeg [data-level="normal"]'); // the level that is on: off
+  await setLevel(null); // the level that is on: off
   await page.waitForTimeout(300);
   check(await page.isVisible('#musicBtn') && !(await page.evaluate(() => document.getElementById('musicBtn').classList.contains('on'))), name + ': no level: the note is grey');
   check(!errors.length, name + ': no page errors ' + JSON.stringify(errors));

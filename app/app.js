@@ -13,7 +13,7 @@
   /* Switched off (Paul, 2026-12-06: "hide from UI, keep data"). Nothing is deleted: the code, the hub
    * routes and the data all stay. To bring a feature back, take its name out of this list.
    * app.css hides the entry points ([data-off~="name"]); the guards marked OFF stop it opening itself. */
-  const OFF = new Set(['desk', 'dread', 'music', 'restless', 'archive', 'letters', 'energyDial', 'slayer', 'weekFlag', 'laneFun', 'laneSomeday']);
+  const OFF = new Set(['desk', 'dread', 'restless', 'archive', 'letters', 'energyDial', 'slayer', 'weekFlag', 'laneFun', 'laneSomeday']);
   document.documentElement.dataset.off = [...OFF].join(' ');
 
   const SECTIONS = ['today', 'soon', 'someday'];
@@ -3327,7 +3327,8 @@
   function renderEnergy() {
     const on = view === 'list' && ui.section === 'today' && loaded && !OFF.has('energyDial');
     $('energy').hidden = !on;
-    if (!on) return;
+    // The note keeps its colour with the dial switched off: the level can still come from elsewhere.
+    if (!on) { if (loaded && OFF.has('energyDial') && !OFF.has('music')) renderMusicBtn(levelOn()); return; }
     const level = levelOn();
     for (const b of $('energySeg').querySelectorAll('button')) {
       const sel = b.dataset.level === level;
