@@ -383,8 +383,10 @@
     }));
     // Soon: "this week" tasks first (2026-10-21), sorted the same way among themselves.
     const wk = (it) => (section === 'soon' && it.week === true ? 0 : 1);
-    // Today: an appointment with no date yet first (2026-11-04), so it is seen until it has one.
-    const pin = (it) => (section === 'today' && undatedAppt(it) ? 0 : 1);
+    // Today: a task whose day has passed is pinned on top (Phase 3), oldest first, until it is done or
+    // moved; then an appointment with no date yet (2026-11-04), so it is seen until it has one.
+    const day = end.slice(0, 10);
+    const pin = (it) => (section !== 'today' ? 2 : (key.get(it.id) || '~').slice(0, 10) < day ? 0 : undatedAppt(it) ? 1 : 2);
     // Others: person by person (A to Z, no name last), each person's tasks sorted as usual.
     const who = (it) => (section === 'others' ? personOf(it).toLowerCase() || '￿' : '');
     return rows.sort((a, b) => {
@@ -961,7 +963,8 @@
     const t = new Date(d + 'T12:00:00');
     const today = new Date();
     const diff = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-    const words = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : t.getDate() + ' ' + MONTHS[t.getMonth()];
+    // A passed day in the last week by its name ("Yesterday", "Thu"), older by its date.
+    const words = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff < 0 && diff > -7 ? DAYS[t.getDay()] : t.getDate() + ' ' + MONTHS[t.getMonth()];
     return { words, state: diff < 0 ? ' late' : diff === 0 ? ' now' : '' }; // due now red with a dot, later grey
   }
   const skillSlot = (it) => { const ps = paysAt(it); return '<span class="tskill" title="' + paysTitle(ps) + '">' + skillImg(ps[0].skill) + '</span>'; };
