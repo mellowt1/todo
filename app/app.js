@@ -1543,8 +1543,9 @@
   let pressed = null;        // id of the row under a finger
   function lock(id) {
     clearTimeout(leaving.get(id));
-    // Failsafe: a lost animation or a page frozen by iOS never blocks the list for good.
-    const t = setTimeout(() => unlock(id, t), 1000);
+    // Failsafe: a lost animation or a page frozen by iOS never blocks the list for good. Longer than
+    // the longest exit (a tick: draw 180, hold 500, close 300).
+    const t = setTimeout(() => unlock(id, t), 1600);
     leaving.set(id, t);
     return () => unlock(id, t);
   }
@@ -1620,10 +1621,12 @@
     return h && !h.classList.contains('collapsing') ? h : null;
   }
 
-  // The check: the circle fills, the tick draws, the text dims and is struck through, the row
-  // rests a moment, then collapses. Tap to collapse is HOLD at most. The op is written at the tap.
-  const HOLD = 360;
+  // The tick (the kit, 2026-12-06): the circle fills done green (--t-press) while the check stroke
+  // draws (DRAW, --ease-out), both in app.css from .checked; the text greys; the row holds HOLD so
+  // the tick is seen; then the list closes the gap (collapse, --t-move on the kit curve). No pop.
+  // Reduced motion: the check fades in and the row fades out. The op is written at the tap.
   const DRAW = 180;
+  const HOLD = 500;
   function completeRow(row) {
     if (gone(row)) return false; // a double tap or Space twice runs once
     const id = row.dataset.id;
@@ -1632,13 +1635,7 @@
     row.classList.add('ticked');
     row.querySelector('.circle').classList.add('checked');
     markDone(id);
-    const ic = row.querySelector('.circle .ic');
-    const draw = M.reduced ? M.press : DRAW;
-    const drawn = M.reduced
-      ? play(ic, [{ opacity: 0 }, { opacity: 1 }], { duration: draw })
-      : play(ic, [{ strokeDashoffset: '20' }, { strokeDashoffset: '0' }], { duration: draw });
-    play(row.querySelector('.text'), [{ textDecorationColor: 'transparent' }, { textDecorationColor: 'currentcolor' }], { duration: M.press });
-    drawn.then(() => sleep(HOLD - draw)).then(() => {
+    sleep((M.reduced ? M.press : DRAW) + HOLD).then(() => {
       const it = items[id];
       if (it && !it.done) {
         // Undo came during the hold: the row stays.
