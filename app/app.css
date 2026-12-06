@@ -389,11 +389,14 @@ body.view-done .toast { bottom: var(--bottom); right: var(--gut-r); } /* no add 
 
 /* ---------- Sheets and dialogs ---------- */
 .sheet-wrap, .dialog-wrap { position: fixed; inset: 0; z-index: 30; }
-.scrim { position: absolute; inset: 0; background: var(--scrim); animation: fade-in var(--t-move) var(--ease); touch-action: none; }
+.scrim { position: absolute; inset: 0; background: var(--scrim); animation: fade-in var(--t-sheet) var(--ease); touch-action: none; }
+/* One sheet (Phase 3, the kit): a grabber, one head row (the title left, one round close right), a body
+   that scrolls inside with 20 px sides, the main action pinned at the bottom, 52 tall. In 450 ms, out 200. */
 .sheet {
   position: absolute; left: 0; right: 0; bottom: 0; background: var(--sheet); border-radius: var(--r-3) var(--r-3) 0 0;
-  padding: 10px var(--gut-r) calc(16px + env(safe-area-inset-bottom)) var(--gut-l); display: flex; flex-direction: column; gap: 10px;
-  animation: sheet-in var(--t-move) var(--ease); touch-action: none;
+  padding: 8px var(--gut-r) calc(16px + env(safe-area-inset-bottom)) var(--gut-l); display: flex; flex-direction: column; gap: 12px;
+  max-height: calc(100dvh - env(safe-area-inset-top) - 12px);
+  animation: sheet-in var(--t-sheet) var(--ease); touch-action: none;
   translate: 0 var(--kb, 0px); transition: translate var(--t-move) var(--ease); /* rides above the keyboard */
 }
 /* Inside a sheet the grey fills are the field grey: in dark the surface grey is the sheet itself. */
@@ -401,21 +404,34 @@ body.view-done .toast { bottom: var(--bottom); right: var(--gut-r); } /* no add 
 .sheet.dragging { transition: none; } /* app.js ends the entry at the grab, so it never replays */
 /* The page panned under the keyboard: the offset follows at once. */
 .sheet.kb-snap { transition-property: transform; }
-.grabber { align-self: center; width: 36px; height: 5px; border-radius: var(--r-pill); background: var(--ring); opacity: 0.45; }
+.grabber { flex-shrink: 0; align-self: center; width: 36px; height: 5px; margin-bottom: -4px; border-radius: var(--r-pill); background: var(--ring); opacity: 0.45; }
+.sheet.kb { max-height: calc(var(--vvh) - env(safe-area-inset-top) - 12px); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--tap); flex-shrink: 0; }
+.sheet-title { margin: 0; min-width: 0; font-size: 17px; font-weight: 600; line-height: 1.25; letter-spacing: -0.005em; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sheet-x { flex-shrink: 0; display: flex; align-items: center; justify-content: center; width: var(--tap); height: var(--tap); border-radius: var(--r-pill); background: var(--field); color: var(--secondary); }
+.sheet-x .ic { width: 16px; height: 16px; stroke-width: 3; }
+.sheet-x:focus-visible, .sheet-primary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+/* The sides sit in the body's own padding, so a focus ring at the edge is not clipped by the scroll. */
+.sheet-body {
+  flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--body-gap, 10px);
+  margin: -4px calc(-1 * var(--gut-r)) -4px calc(-1 * var(--gut-l)); padding: 4px var(--gut-r) 4px var(--gut-l);
+  overflow-y: auto; overscroll-behavior: contain; touch-action: none;
+}
+.sheet-body.scrolls { touch-action: pan-y; } /* app.js: only a body taller than its room takes the finger */
+.sheet-foot { flex-shrink: 0; display: flex; flex-direction: column; gap: 8px; }
+.sheet-primary { width: 100%; height: var(--row); border-radius: var(--r-2); background: var(--accent); color: var(--on-accent); font-size: var(--fs-body); font-weight: 600; }
+.sheet-primary:disabled { opacity: 0.45; }
 .cap-row { display: flex; align-items: center; gap: 14px; min-height: 52px; }
 .cap-row input, .inline-add input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; font-size: var(--fs-body); padding: 0; caret-color: var(--accent-text); }
 .capture-sheet { padding-bottom: 16px; }
-/* One header for both sheets: what it is on the left, Close on the right, at the same place. */
-.sheet-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: -6px 0 -10px; }
 /* The skill a task trains (2026-11-04): an icon beside "Task", a grid of icons under it on a tap. */
-.head-task { display: flex; align-items: center; gap: 2px; }
+.head-task { display: flex; align-items: center; gap: 2px; min-width: 0; }
 .skill-pick { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: var(--r-2); }
 .skill-pick[aria-expanded="true"] { background: var(--accent-soft); }
 .skill-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 6px 0 2px; }
 .skill-grid button { display: flex; align-items: center; justify-content: center; height: 44px; border-radius: var(--r-2); }
 .skill-grid button[aria-checked="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent-text); }
 .skill-grid img, .skill-pick img { image-rendering: pixelated; }
-.edit-sheet .sheet-head { margin: -12px 0 -8px; } /* the edit sheet has a wider gap */
 .cap-added { list-style: none; margin: 0; padding: 2px 0 0; display: flex; flex-direction: column; }
 .cap-added:empty { display: none; }
 .cap-added li { display: flex; align-items: center; gap: 14px; min-height: 30px; color: var(--secondary); overflow: hidden; } /* app.js grows each new line */
@@ -428,17 +444,16 @@ body.view-done .toast { bottom: var(--bottom); right: var(--gut-r); } /* no add 
   -webkit-tap-highlight-color: transparent;
 }
 .cap-undo:focus-visible { outline: 2px solid var(--accent-text); outline-offset: -2px; }
-.edit-sheet { gap: 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
-/* The head (2026-11-04): a small TASK label like the section heads, the timer as a soft pill. */
-.edit-sheet .head-task > .meta, #sortHead, #waitListHead { font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.edit-sheet { --body-gap: 16px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+/* The timer (when Dread is on) is a soft pill beside the close. */
 .head-btns { align-items: center; }
 .timer-btn { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 12px; border-radius: var(--r-pill); background: var(--accent-soft); font-size: 15px; }
 .timer-btn::before { content: ""; width: 0; height: 0; border-style: solid; border-width: 5px 0 5px 8px; border-color: transparent transparent transparent currentColor; }
 .timer-btn.on::before { width: 9px; height: 9px; border: 0; border-radius: 2px; background: currentColor; }
 .timer-btn::after { content: ""; position: absolute; inset: -5px 0; } /* 44px to tap */
-/* Keyboard up: the sheet fits in what is left of the screen, so Close stays on it. */
-.edit-sheet.kb { min-height: 0; max-height: calc(var(--vvh) - env(safe-area-inset-top) - 12px); padding-bottom: 16px; }
-.edit-sheet > .meta { margin-bottom: -8px; }
+/* Keyboard up: the sheet fits in what is left of the screen (.sheet.kb), so Close stays on it. */
+.edit-sheet.kb { padding-bottom: 16px; }
+.edit-sheet .sheet-body > .meta { margin-bottom: -8px; }
 /* Repeat (2026-10-21): four choices, then the date the next one is on and when it ends. */
 .seg4::before { width: calc((100% - 20px) / 4); }
 .seg4 button { font-size: 15px; }
@@ -500,13 +515,10 @@ body.view-done .toast { bottom: var(--bottom); right: var(--gut-r); } /* no add 
 .rep-fold:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 @media (hover: hover) { .rep-fold:hover { color: var(--text); } }
 .nav-head { padding: 16px 12px 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
-/* Return (2026-10-21): the small sheet that asks for a date. */
-.ret-sheet { gap: 12px; }
-.ret-head { margin: 4px 0 0; font-size: 20px; font-weight: 700; }
+/* Return (2026-10-21): the small sheet that asks for a date; its close means no date. */
+.ret-sheet { --body-gap: 12px; }
 .ret-name { margin: 0; color: var(--secondary); font-size: var(--fs-body); }
 .ret-row { border-radius: var(--r-2); background: var(--field); }
-.ret-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 4px; }
-.ret-btns button { min-height: 48px; border-radius: var(--r-2); font-size: var(--fs-body); font-weight: 600; }
 .menu button.sec-week { display: flex; align-items: center; gap: 10px; color: var(--accent-text); font-weight: 600; }
 textarea#editText {
   border: 0; outline: none; resize: none; font-size: 18px; font-weight: 500; line-height: 1.35; background: var(--field); border-radius: var(--r-2); padding: 14px 16px; max-height: 40vh;
@@ -611,15 +623,13 @@ textarea#editText:focus-visible { outline: 2px solid var(--accent-text); outline
   body.view-done .toast { bottom: 24px; right: auto; }
 
   /* The centring transform puts the centre on the top left corner of the box, so the scale grows from there. */
-  .sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: 440px; transform: translate(-50%, -50%); border-radius: var(--r-3); box-shadow: var(--shadow); padding: 12px 20px 16px; animation: sheet-pop var(--t-move) var(--ease); translate: none; transform-origin: 0 0; }
+  .sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: 440px; max-height: 88vh; transform: translate(-50%, -50%); border-radius: var(--r-3); box-shadow: var(--shadow); padding: 12px 20px 20px; animation: sheet-pop var(--t-sheet) var(--ease); translate: none; transform-origin: 0 0; }
   .grabber { display: none; }
-  .edit-sheet { min-height: 0; }
   .edit-sheet .grow { flex: 0 0 8px; }
-  .edit-sheet .sheet-head { margin-top: -6px; }
 }
 
 /* ---------- Letter cards (app.js, Letter cards) ---------- */
-.card-sheet { max-height: 92vh; max-height: 92dvh; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; gap: 14px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
+.card-sheet { max-height: 92vh; max-height: 92dvh; --body-gap: 14px; padding-bottom: calc(20px + env(safe-area-inset-bottom)); }
 .card-body { display: flex; flex-direction: column; gap: 14px; }
 .card-want { margin: 4px 0 0; font-size: 22px; font-weight: 650; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
 .card-due { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px; font-size: 15px; }
@@ -843,7 +853,7 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
 .energy-note { margin: -8px 0 6px; }
 .pick-name { margin: 6px 0 0; font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .pick-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0 18px; font-size: 15px; color: var(--secondary); }
-.pick-do { width: 100%; height: 50px; border-radius: var(--r-2); background: var(--accent); color: var(--on-accent); font-size: var(--fs-body); font-weight: 600; }
+.pick-do { width: 100%; height: var(--row); border-radius: var(--r-2); background: var(--accent); color: var(--on-accent); font-size: var(--fs-body); font-weight: 600; }
 .pick-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
 .pick-two button, .pick-again { height: 46px; border-radius: var(--r-2); background: var(--surface); color: var(--text); font-size: 16px; }
 .pick-again { width: 100%; margin-top: 18px; font-weight: 600; }
@@ -896,7 +906,7 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
 .wait-open { display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 52px; padding: 8px 16px; border-radius: var(--r-2); background: var(--field); color: var(--text); font-size: var(--fs-body); text-align: left; }
 .wait-open[hidden] { display: none; }
 .wait-open small { display: block; font-size: var(--fs-meta); color: var(--secondary); }
-.wait-sheet > .meta { margin-bottom: -8px; }
+.wait-sheet .sheet-body > .meta { margin-bottom: -8px; }
 .wait-sheet input[type="text"] { height: 46px; padding: 0 14px; border-radius: var(--r-2); background: var(--surface); color: var(--text); font-size: var(--fs-body); border: 1.5px solid transparent; }
 .wait-sheet input[type="text"]:focus { border-color: var(--accent-text); outline: none; }
 .wait-sheet input[hidden] { display: none; }

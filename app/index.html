@@ -184,15 +184,18 @@
   <div class="sheet capture-sheet" role="dialog" aria-label="New task">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <label for="capInput" id="capLabel" class="meta">Adds to Today</label>
-      <button id="capDone" class="text-btn">Close</button>
+      <h2 id="capLabel" class="sheet-title">Adds to Today</h2>
+      <button id="capDone" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
-    <ul id="capAdded" class="cap-added"></ul>
-    <div class="cap-row">
-      <span class="circle-static" aria-hidden="true"></span>
-      <input id="capInput" type="text" placeholder="New task" maxlength="500" autocomplete="off" autocapitalize="sentences">
-      <button id="capClip" class="icon-btn clip" aria-label="Read a letter or PDF"><svg class="ic" width="22" height="22"><use href="#i-clip"/></svg></button>
+    <div class="sheet-body">
+      <ul id="capAdded" class="cap-added"></ul>
+      <div class="cap-row">
+        <span class="circle-static" aria-hidden="true"></span>
+        <input id="capInput" type="text" placeholder="New task" maxlength="500" autocomplete="off" autocapitalize="sentences" aria-labelledby="capLabel">
+        <button id="capClip" class="icon-btn clip" aria-label="Read a letter or PDF"><svg class="ic" width="22" height="22"><use href="#i-clip"/></svg></button>
+      </div>
     </div>
+    <div class="sheet-foot"><button id="capAdd" class="sheet-primary" disabled>Add</button></div>
   </div>
 </div>
 
@@ -201,11 +204,12 @@
   <div class="sheet edit-sheet" role="dialog" aria-label="Edit task">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span class="head-task"><label for="editText" class="meta">Task</label><button id="editSkill" class="skill-pick" type="button" aria-expanded="false" aria-controls="skillGrid"><img alt="" width="18" height="18"></button></span>
-      <span class="head-btns"><button id="editStart" class="text-btn timer-btn">Start timer</button><button id="editClose" class="text-btn">Close</button></span>
+      <div class="head-task"><h2 id="editHead" class="sheet-title">Edit task</h2><button id="editSkill" class="skill-pick" type="button" aria-expanded="false" aria-controls="skillGrid"><img alt="" width="18" height="18"></button></div>
+      <span class="head-btns"><button id="editStart" class="text-btn timer-btn">Start timer</button><button id="editClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></span>
     </div>
+    <div class="sheet-body">
     <div id="skillGrid" class="skill-grid" role="radiogroup" aria-label="Skill it trains" hidden></div>
-    <textarea id="editText" rows="2" maxlength="500" autocapitalize="sentences"></textarea>
+    <textarea id="editText" rows="2" maxlength="500" autocapitalize="sentences" aria-labelledby="editHead"></textarea>
     <!-- Edit in one line (app.js, Edit chips): place, energy, repeat and this week as chips. A tap opens
          only that chip's choices in the same line, a pick folds it back; a sideways swipe steps a chip. -->
     <div id="editChips" class="chipline">
@@ -254,6 +258,8 @@
     <button id="editApply" class="apply-open" hidden><span>Prepare on the PC</span><span class="card-open">Open ›</span></button>
     <div class="grow"></div>
     <button id="editDelete" class="danger-btn"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-trash"/></svg>Delete task</button>
+    </div>
+    <div class="sheet-foot"><button id="editSave" class="sheet-primary">Save</button></div>
   </div>
 </div>
 
@@ -263,10 +269,12 @@
   <div class="sheet card-sheet" role="dialog" aria-label="Letter">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="cardFrom" class="meta"></span>
-      <button id="cardClose" class="text-btn">Close</button>
+      <h2 id="cardFrom" class="sheet-title"></h2>
+      <button id="cardClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <div id="cardBody" class="card-body"></div>
+    </div>
   </div>
 </div>
 
@@ -276,10 +284,12 @@
   <div class="sheet card-sheet" role="dialog" aria-labelledby="apHead">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="apHead" class="meta">Application</span>
-      <button id="apClose" class="text-btn">Close</button>
+      <h2 id="apHead" class="sheet-title">Application</h2>
+      <button id="apClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <div id="apBody" class="card-body" aria-live="polite"></div>
+    </div>
   </div>
 </div>
 
@@ -288,10 +298,15 @@
   <div class="scrim"></div>
   <div class="sheet ret-sheet" role="dialog" aria-labelledby="retHead">
     <div class="grabber"></div>
-    <p id="retHead" class="ret-head">When does it need to go back?</p>
-    <p id="retName" class="ret-name"></p>
-    <label class="rep-row ret-row"><span>Return by</span><input id="retDate" type="date"></label>
-    <div class="ret-btns"><button id="retSkip" class="card-cancel">No date</button><button id="retSave" class="card-save">Add date</button></div>
+    <div class="sheet-head">
+      <h2 id="retHead" class="sheet-title">When does it need to go back?</h2>
+      <button id="retSkip" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <p id="retName" class="ret-name"></p>
+      <label class="rep-row ret-row"><span>Return by</span><input id="retDate" type="date"></label>
+    </div>
+    <div class="sheet-foot"><button id="retSave" class="sheet-primary">Add date</button></div>
   </div>
 </div>
 
@@ -301,10 +316,12 @@
   <div class="sheet card-sheet" role="dialog" aria-labelledby="askHead">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="askHead" class="meta">Claude</span>
-      <button id="askClose" class="text-btn">Close</button>
+      <h2 id="askHead" class="sheet-title">Claude</h2>
+      <button id="askClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <div id="askBody" class="card-body" aria-live="polite"></div>
+    </div>
   </div>
 </div>
 
@@ -314,10 +331,12 @@
   <div class="sheet card-sheet pick-sheet" role="dialog" aria-labelledby="pickHead">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="pickHead" class="meta"></span>
-      <button id="pickClose" class="text-btn">Close</button>
+      <h2 id="pickHead" class="sheet-title"></h2>
+      <button id="pickClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <div id="pickBody" aria-live="polite"></div>
+    </div>
   </div>
 </div>
 
@@ -327,15 +346,17 @@
   <div class="sheet card-sheet sort-sheet" role="dialog" aria-labelledby="sortHead">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="sortHead" class="meta">Energy</span>
-      <button id="sortClose" class="text-btn">Done</button>
+      <h2 id="sortHead" class="sheet-title">Energy</h2>
+      <button id="sortClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <div id="sortStage" class="stage" tabindex="0" aria-label="Sort by energy. Swipe or use the arrow keys: left Wired, up Normal, right Drained.">
       <span class="hint left" data-dir="left"></span><span class="hint up" data-dir="up"></span><span class="hint right" data-dir="right"></span>
       <div id="sortDone" class="stack-done" hidden><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="var(--done)"/><path d="M12 20.5l5.5 5.5L28 15" fill="none" stroke="var(--on-done)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b>All sorted</b></div>
     </div>
     <div class="stack-foot"><span class="meta"><span id="sortLeft" class="roll"></span> left</span><button id="sortUndo" class="text-btn" disabled>Undo</button></div>
     <div class="stack-btns" id="sortBtns"><button data-dir="left">Wired</button><button data-dir="up">Normal</button><button data-dir="right">Drained</button></div>
+    </div>
   </div>
 </div>
 
@@ -345,10 +366,12 @@
   <div class="sheet card-sheet sound-sheet" role="dialog" aria-labelledby="soundHead">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="soundHead" class="meta">Music</span>
-      <button id="soundClose" class="text-btn">Done</button>
+      <h2 id="soundHead" class="sheet-title">Music</h2>
+      <button id="soundClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <div id="soundBody" class="sound-body"></div>
+    </div>
   </div>
 </div>
 
@@ -358,9 +381,10 @@
   <div class="sheet card-sheet wait-sheet" role="dialog" aria-labelledby="waitHead">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="waitHead" class="meta">Sent, now waiting</span>
-      <button id="waitCancel" class="text-btn">Cancel</button>
+      <h2 id="waitHead" class="sheet-title">Sent, now waiting</h2>
+      <button id="waitCancel" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <p id="waitFrom" class="wait-from" hidden></p>
     <label for="waitWho" class="meta">Waiting on</label>
     <input id="waitWho" type="text" maxlength="60" autocomplete="off" autocapitalize="words" placeholder="Who">
@@ -387,7 +411,8 @@
     </div>
     <input id="waitForName" type="text" maxlength="40" autocomplete="off" autocapitalize="words" placeholder="Their name" aria-label="Who it is for" hidden>
     <p id="waitErr" class="wait-err" role="alert" hidden></p>
-    <button id="waitSave" class="pick-do">Done, now waiting</button>
+    </div>
+    <div class="sheet-foot"><button id="waitSave" class="sheet-primary">Done, now waiting</button></div>
   </div>
 </div>
 
@@ -397,11 +422,13 @@
   <div class="sheet card-sheet archived-sheet" role="dialog" aria-labelledby="archivedHead">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="archivedHead" class="meta">Archived</span>
-      <button id="archivedClose" class="text-btn">Close</button>
+      <h2 id="archivedHead" class="sheet-title">Archived</h2>
+      <button id="archivedClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <div class="ledger-head" aria-hidden="true"><span>Task</span><span>Added</span><span>Off</span><span>Skips</span></div>
     <ul id="archivedRows" class="ledger" aria-live="polite"></ul>
+    </div>
   </div>
 </div>
 
@@ -410,9 +437,10 @@
   <div class="sheet card-sheet" role="dialog" aria-labelledby="waitListHead">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <span id="waitListHead" class="meta">Waiting on</span>
-      <button id="waitListClose" class="text-btn">Close</button>
+      <h2 id="waitListHead" class="sheet-title">Waiting on</h2>
+      <button id="waitListClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="sheet-body">
     <div id="waitStage" class="stage" tabindex="0" aria-label="Waiting on. Swipe or use the arrow keys: right They answered, left Snooze 3 days.">
       <span class="hint left" data-dir="left">← Snooze</span><span class="hint right" data-dir="right">They answered →</span>
       <div id="waitDone" class="stack-done" hidden><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="var(--done)"/><path d="M12 20.5l5.5 5.5L28 15" fill="none" stroke="var(--on-done)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><b id="waitDoneText">Nothing to chase</b></div>
@@ -420,6 +448,7 @@
     <div class="stack-foot"><span class="meta"><span id="waitLeft" class="roll"></span> left</span><button id="waitUndo" class="text-btn" disabled>Undo</button></div>
     <div class="stack-btns two" id="waitBtns"><button data-dir="left">Snooze 3 days</button><button data-dir="right">They answered</button></div>
     <button id="waitAdd" class="pick-again">Add</button>
+    </div>
   </div>
 </div>
 
@@ -427,11 +456,16 @@
   <div class="scrim"></div>
   <div class="sheet card-sheet" role="dialog" aria-labelledby="ansQ">
     <div class="grabber"></div>
-    <span id="ansMeta" class="meta"></span>
-    <p id="ansQ" class="pick-name"></p>
-    <button id="ansYes" class="pick-do">Yes, done waiting</button>
-    <button id="ansStill" class="pick-again"></button>
-    <button id="ansLater" class="text-btn">Not now</button>
+    <div class="sheet-head">
+      <h2 class="sheet-title">Waiting on</h2>
+      <button id="ansLater" class="sheet-x" aria-label="Not now"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <p id="ansQ" class="pick-name"></p>
+      <span id="ansMeta" class="meta"></span>
+      <button id="ansStill" class="pick-again"></button>
+    </div>
+    <div class="sheet-foot"><button id="ansYes" class="sheet-primary">Yes, done waiting</button></div>
   </div>
 </div>
 

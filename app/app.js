@@ -2143,14 +2143,24 @@
     visualViewport.addEventListener('scroll', () => placeSheet(true));
   }
 
-  // Swipe a sheet down to close it. The scrim lightens with the drag, and a flick closes it.
-  for (const wrap of [$('capture'), $('edit')]) {
+  // A sheet's body scrolls inside it once its content is taller than the room (the kit); then a
+  // finger in it scrolls (pan-y) and the head still drags the sheet. A body that fits leaves every
+  // drag to the sheet.
+  const fits = new ResizeObserver((entries) => {
+    for (const b of new Set(entries.map((e) => e.target.closest('.sheet-body')))) if (b) b.classList.toggle('scrolls', b.scrollHeight > b.clientHeight + 1);
+  });
+  for (const b of document.querySelectorAll('.sheet-body')) { fits.observe(b); for (const c of b.children) fits.observe(c); }
+
+  // Swipe any sheet down to close it. The scrim lightens with the drag, and a flick closes it the
+  // sheet's own way (its scrim tap); a sheet that may not close now (forced Sort or Waiting on)
+  // glides back.
+  for (const wrap of document.querySelectorAll('.sheet-wrap')) {
     const sheet = wrap.querySelector('.sheet');
     const scrim = wrap.querySelector('.scrim');
     let s = null;
     let back = [];   // the snap-back glides
     sheet.addEventListener('pointerdown', (e) => {
-      if (desk.matches || closingSheets.has(sheet) || e.target.closest('textarea, input, button')) return;
+      if (desk.matches || closingSheets.has(sheet) || e.target.closest('textarea, input, button, select, a, label, .stage, .chip-opts, .sheet-body.scrolls')) return;
       for (const a of back) a.cancel();
       back = [];
       s = { y0: e.clientY, dy: 0, pid: e.pointerId, h: sheet.offsetHeight, pts: [] };
@@ -2173,7 +2183,7 @@
       const close = s.dy > 70 || (s.dy > 16 && speed(s.pts) > 0.5);
       s = null;
       // Closing goes on from where the finger left it (closeSheet starts from the current transform).
-      if (close) { (wrap.id === 'edit' ? closeEdit : closeCapture)(); return; }
+      if (close) { scrim.click(); if (closingSheets.has(sheet) || wrap.hidden) return; }
       const from = sheet.style.transform;
       const op = scrim.style.opacity;
       sheet.style.transform = '';
@@ -2184,8 +2194,9 @@
     };
     sheet.addEventListener('pointerup', end);
     sheet.addEventListener('pointercancel', end);
-    wrap.querySelector('.scrim').addEventListener('click', () => (wrap.id === 'edit' ? closeEdit : closeCapture)());
   }
+  $('capture').querySelector('.scrim').addEventListener('click', () => closeCapture());
+  $('edit').querySelector('.scrim').addEventListener('click', () => closeEdit());
 
   /* ---------- Capture ---------- */
   const capInput = $('capInput');
@@ -2194,6 +2205,7 @@
     closeReveal();
     if (desk.matches) return showInline();
     capInput.value = '';
+    paintCapAdd();
     capAdded = [];
     capUndo = null;
     $('capAdded').textContent = '';
@@ -2292,24 +2304,33 @@
       setTimeout(askReturn, 0); // a Return task waiting for its date asks now
     });
   }
+  // Return or the Add button: the line goes in and the field is free for the next one.
+  function capAddNow() {
+    const v = cleanText(capInput.value);
+    if (!v) return closeCapture(); // Return on an empty field means finished
+    const rest = isRestless(v);
+    const id = addTask(v);
+    capInput.value = '';
+    paintCapAdd();
+    if (rest) { capLabel(); if (id) say('Sent to the Restless list.'); return; } // the toast says what the hub made of it
+    capAdded.push(v);
+    addCapLine(v, id);
+    say('Added to ' + LABEL[addTo()] + '.');
+  }
+  function paintCapAdd() { $('capAdd').disabled = !capInput.value.trim(); }
   capInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
-      const v = cleanText(capInput.value);
-      if (!v) return closeCapture(); // Return on an empty field means finished
-      const rest = isRestless(v);
-      const id = addTask(v);
-      capInput.value = '';
-      if (rest) { capLabel(); if (id) say('Sent to the Restless list.'); return; } // the toast says what the hub made of it
-      capAdded.push(v);
-      addCapLine(v, id);
-      say('Added to ' + LABEL[addTo()] + '.');
+      capAddNow();
     } else if (e.key === 'Escape') {
       e.stopPropagation();
       closeCapture();
     }
   });
-  capInput.addEventListener('input', capLabel); // "restless:" says where it goes
+  capInput.addEventListener('input', () => { capLabel(); paintCapAdd(); }); // "restless:" says where it goes
+  // The field keeps the keyboard: a press on Add does not take the focus.
+  $('capAdd').addEventListener('pointerdown', (e) => e.preventDefault());
+  $('capAdd').addEventListener('click', () => { if (capInput.value.trim()) capAddNow(); capInput.focus({ preventScroll: true }); });
   $('fab').addEventListener('click', openAdd);
   $('capDone').addEventListener('click', closeCapture);
   $('addDesk').addEventListener('click', () => (inlineOn ? hideInline() : showInline()));
@@ -2743,6 +2764,7 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEdit(); }
   });
   $('editClose').addEventListener('click', closeEdit);
+  $('editSave').addEventListener('click', () => closeEdit()); // the text saves as it is typed; Save closes
   for (const b of document.querySelectorAll('#editSeg button, #editLane button')) {
     b.addEventListener('click', () => {
       const it = items[editId];
