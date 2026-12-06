@@ -15,7 +15,7 @@
   --ring: #88888D;          /* the circle is the main control: 3.5:1 on white, 3.2:1 on the surface (WCAG 1.4.11) */
   /* Colour means one thing (the kit): done is the shared green with a check, needs you is the
      sage accent (outline or tint), due now is the shared red with a filled dot, later is grey. */
-  --accent: oklch(.58 .07 145);       /* To-do's sage: fills (add button, tab pill, main button) */
+  --accent: oklch(.56 .07 145);       /* To-do's sage: fills (add button, tab pill, main button); .56 so white labels reach 4.5:1 */
   --accent-text: oklch(.48 .07 145);  /* sage as text, focus rings, caret: 6.3:1 on white */
   --accent-soft: oklch(.58 .07 145 / .14);
   --accent-wash: oklch(.58 .07 145 / .08); /* a row that needs you */
