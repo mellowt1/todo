@@ -7,7 +7,7 @@ import {
   isoWeek, weekStart, validWeek, dayDate, cleanRecipe, cleanOp, cleanBatch, applyOps, tonightView, validId, titleCase, LIMITS,
 } from '../src/kitchen.js';
 import { KitchenData, KitchenStore } from '../src/kitchen-store.js';
-import { handleMorning, kitchenBlock } from '../src/morning.js';
+import { handleMorning, kitchenBlock, planWeekView, PLAN_WEEK_MIN } from '../src/morning.js';
 import { MemStorage, memNamespace } from './mem.js';
 import { TodoList } from '../src/list.js';
 
@@ -543,4 +543,93 @@ test('morning kitchen block: null without KITCHEN_CODE, read from the kitchen st
   } finally {
     globalThis.fetch = realFetch;
   }
+});
+
+/* ---------- Morning Screen: Sunday, plan next week ---------- */
+
+const SUN = '2026-09-27'; // a Sunday; next week is 2026-W40 (28 Sep to 4 Oct)
+const dinner = (id, kind = 'text') => rec('day', { id, kind, text: kind === 'text' ? 'Something' : '', recipeId: kind === 'recipe' ? 'pastanorma' : null });
+
+test('planWeekView: on a Sunday with 0 of next week planned, a fact for Morning', () => {
+  assert.equal(PLAN_WEEK_MIN, 4);
+  assert.deepEqual(planWeekView([], SUN),
+    { k: 'plan-week', label: 'Next week', value: 'Plan dinners', sub: '0 of 7 planned', week: '2026-W40', who: 'paul', planned: 0, days: 7 });
+});
+
+test("planWeekView: 3 planned on Paul's next week still asks; Olivia's, lunches and this week do not count", () => {
+  const items = [
+    dinner('2026-W40:mon:paul:dinner', 'text'),
+    dinner('2026-W40:tue:paul:dinner', 'recipe'),
+    dinner('2026-W40:wed:paul:dinner', 'pizza'),
+    dinner('2026-W40:thu:olivia:dinner'), // hers
+    dinner('2026-W40:fri:paul:lunch'), // not a dinner
+    dinner('2026-W39:sat:paul:dinner'), // this week
+    dinner('2026-W41:mon:paul:dinner'), // the week after
+    rec('recipe', { id: 'pastanorma', ...recipe({ title: 'Pasta alla Norma' }) }),
+  ];
+  const v = planWeekView(items, SUN);
+  assert.equal(v.planned, 3);
+  assert.equal(v.sub, '3 of 7 planned');
+  assert.equal(v.week, '2026-W40');
+  // an old shared day id is a dinner on Paul's plan too: that makes 4, and the card goes
+  assert.equal(planWeekView([...items, dinner('2026-W40:sun')], SUN), null);
+});
+
+test('planWeekView: 4 planned and the card is gone', () => {
+  const four = ['mon', 'wed', 'fri', 'sun'].map((d) => dinner(`2026-W40:${d}:paul:dinner`));
+  assert.equal(planWeekView(four, SUN), null);
+  assert.equal(planWeekView(four.slice(0, 3), SUN).planned, 3);
+});
+
+test('planWeekView: any day but Sunday, nothing', () => {
+  for (const day of ['2026-09-21', '2026-09-23', '2026-09-26', '2026-09-28']) assert.equal(planWeekView([], day), null, day);
+  // a Sunday across a year end: next week is the new year's week 1
+  assert.equal(planWeekView([], '2027-01-03').week, '2027-W01');
+  assert.equal(planWeekView([], '2026-12-27').week, '2026-W53');
+});
+
+test('morning kitchen block: planWeek on Sundays (Amsterdam time), through the route, gone at 4', async () => {
+  const env = makeEnv();
+  const SUN_NOON = Date.UTC(2026, 8, 27, 10); // 12:00 in Amsterdam
+  // empty kitchen on a Sunday: no tonight, but next week to plan
+  assert.deepEqual(await kitchenBlock(env, SUN_NOON), {
+    tonight: null, mixToday: false, pizzaOn: null,
+    planWeek: { k: 'plan-week', label: 'Next week', value: 'Plan dinners', sub: '0 of 7 planned', week: '2026-W40', who: 'paul', planned: 0, days: 7 },
+  });
+  // Sunday 23:30 in Amsterdam is still Sunday; 00:30 is Monday (both are Sunday in UTC)
+  assert.ok((await kitchenBlock(env, Date.UTC(2026, 8, 27, 21, 30))).planWeek);
+  assert.equal(await kitchenBlock(env, Date.UTC(2026, 8, 27, 22, 30)), null);
+  // a weekday: no card (the empty kitchen says nothing)
+  assert.equal(await kitchenBlock(env, T), null);
+  // tonight's dinner and the card side by side
+  await post(env, [
+    up('day', { id: '2026-W39:sun:paul:dinner', kind: 'text', text: 'Soup' }),
+    up('day', { id: '2026-W40:mon:paul:dinner', kind: 'text', text: 'Leftover soup' }),
+    up('day', { id: '2026-W40:tue:paul:dinner', kind: 'pizza' }),
+    up('day', { id: '2026-W40:wed:olivia:dinner', kind: 'text', text: 'Hers' }),
+  ]);
+  let k = await kitchenBlock(env, SUN_NOON);
+  assert.equal(k.tonight.title, 'Soup');
+  assert.equal(k.planWeek.sub, '2 of 7 planned');
+
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('offline'); };
+  try {
+    const path = `/api/morning/${TODO}`;
+    const run = (e, now) => handleMorning(new Request(BASE + path), e, path.split('/').filter(Boolean).slice(2), (d, _r, status = 200) => Response.json(d, { status }), now);
+    let b = await (await run(env, SUN_NOON)).json();
+    assert.equal(b.kitchen.planWeek.sub, '2 of 7 planned');
+    assert.ok(!JSON.stringify(b).includes(KIT), 'the kitchen code never leaves the Worker');
+    // two more on Paul's plan make 4: the card goes, tonight stays
+    await post(env, [
+      up('day', { id: '2026-W40:thu:paul:dinner', kind: 'text', text: 'Curry' }),
+      up('day', { id: '2026-W40:sat:paul:dinner', kind: 'text', text: 'Out' }),
+    ]);
+    b = await (await run(env, SUN_NOON)).json();
+    assert.deepEqual(b.kitchen, { tonight: { kind: 'text', title: 'Soup', veg: false }, mixToday: false, pizzaOn: null });
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+  k = await kitchenBlock(env, SUN_NOON);
+  assert.equal(k.planWeek, undefined);
 });

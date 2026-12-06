@@ -1,6 +1,7 @@
 /* The Morning Screen module: everything the page shows, in one answer.
  *
  *   GET  /api/morning/:code        -> { now, todos, calendar, fixed, weather, arsenal, bins, birthdays, rotas, news, kitchen, projects, german, repos, intake, events, status, dinner, links, week }
+ *                                     kitchen: { tonight, mixToday, pizzaOn, planWeek? }, see kitchenBlock
  *   POST /api/morning/:code/parked <- { id, action: "today" | "done" | "drop" | "undo" } -> { ok, projects }
  *   POST /api/morning/:code/week   <- { id, action }  the Week view's buttons (src/week.js)
  *
@@ -31,7 +32,7 @@
 
 import { CODE, safeEqual, bearer, TASK_SKILLS } from './todo.js';
 import { kitchen } from './kitchen-store.js';
-import { tonightView } from './kitchen.js';
+import { tonightView, isoWeek, WEEKDAYS as KITCHEN_DAYS } from './kitchen.js';
 import { germanBlock } from './german.js';
 import { eventsBlock } from './events.js';
 import { dinnerBlock } from './dinner.js';
@@ -1119,15 +1120,35 @@ export function linksBlock(raw) {
 
 /* ---------- The route ---------- */
 
-/* ---------- Kitchen: tonight's dinner and the pizza dough's mix day ---------- */
+/* ---------- Kitchen: tonight's dinner, the pizza dough's mix day, next week's plan ---------- */
 
-/* { tonight: { kind, title, veg } | null, mixToday, pizzaOn } from the kitchen's Durable
- * Object, or null when KITCHEN_CODE is not set or there is nothing to say today. */
+/* Sundays: next week's dinners, while fewer than PLAN_WEEK_MIN of the seven are on Paul's plan.
+ * Kitchen ids a dinner '<YYYY-Www>:<mon..sun>:paul:dinner' (an old shared '<YYYY-Www>:<day>'
+ * counts too, as it does for tonight); a recipe, a written dinner or a pizza night is planned.
+ * A fact for Morning's facts row, which links it to Kitchen's Week view of that week
+ * (#week=<week>&p=<who>); null on any other day, and once PLAN_WEEK_MIN are planned. */
+export const PLAN_WEEK_MIN = 4;
+export function planWeekView(items, today) {
+  if (new Date(today + 'T12:00:00Z').getUTCDay() !== 0) return null;
+  const week = isoWeek(addDays(today, 1)).week;
+  const ids = new Set(items.filter((r) => r && r.type === 'day').map((r) => r.id));
+  const planned = KITCHEN_DAYS.filter((d) => ids.has(`${week}:${d}:paul:dinner`) || ids.has(`${week}:${d}`)).length;
+  if (planned >= PLAN_WEEK_MIN) return null;
+  return { k: 'plan-week', label: 'Next week', value: 'Plan dinners', sub: `${planned} of 7 planned`, week, who: 'paul', planned, days: 7 };
+}
+
+/* { tonight: { kind, title, veg } | null, mixToday, pizzaOn, planWeek? } from the kitchen's Durable
+ * Object, or null when KITCHEN_CODE is not set or there is nothing to say today. planWeek is there
+ * only on a Sunday with next week still to plan (planWeekView). */
 export async function kitchenBlock(env, now = Date.now()) {
   if (!env.KITCHEN_CODE || !env.KITCHEN_STORE) return null;
   const d = (await kitchen(env, env.KITCHEN_CODE, '/read')).data;
   if (!d || !Array.isArray(d.items)) throw new Error('no items');
-  return tonightView(d.items, local(now).date);
+  const today = local(now).date;
+  const view = tonightView(d.items, today);
+  const planWeek = planWeekView(d.items, today);
+  if (!planWeek) return view;
+  return { ...(view || { tonight: null, mixToday: false, pizzaOn: null }), planWeek };
 }
 
 const block = (fn, message) => Promise.resolve().then(fn).catch(() => ({ error: message }));
