@@ -17,6 +17,7 @@
  *     lift:    { at, last: [{ name, date }], next, nextDay } | null,
  *     intake:  { week },
  *     todos:   { open, today, soon, someday },
+ *     usage:   { days: 7, apps: { <app>: { days, total, views: [[view, n]] } } }   (src/views.js; top USAGE_TOP views)
  *     parked:  [{ text, from, since, days }] }
  *
  * Every part is loaded on its own: one that fails answers { error } in its slot and the rest
@@ -30,10 +31,12 @@ import { WEEK_PREFIX as MIRROR_PREFIX } from './mirror.js';
 import { CORRECTIONS, KEPT_KEY } from './lessons.js';
 import { planDay } from './lift.js';
 import { maskSecrets } from './mask.js';
+import { readUsage } from './views.js';
 
 export const DAYS = 7;
 export const DESK_DAYS = 14;
 export const PER_SOURCE = 5;
+export const USAGE_TOP = 12;    // views named per app; the rest are in total
 export const MAX_EVENTS = 300;   // KV reads for the feed; the total still counts every key
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -147,6 +150,13 @@ export function keptPart(kept) {
   return out;
 }
 
+/* Pure: usage with each app's views cut to the USAGE_TOP most used. */
+export function usageTop(u) {
+  const apps = {};
+  for (const [app, a] of Object.entries(u.apps)) apps[app] = { days: a.days, total: a.total, views: a.views.slice(0, USAGE_TOP) };
+  return { days: u.days, apps };
+}
+
 /* ---------- The parts that read ---------- */
 
 async function eventsPart(env, now) {
@@ -210,7 +220,7 @@ async function todosPart(env) {
 /* The whole digest. Never throws: a part that fails is { error }. */
 export async function buildDigest(env, now = Date.now()) {
   const part = (p) => Promise.resolve().then(p).catch((e) => ({ error: clip(e && e.message ? e.message : String(e), 120) || 'failed' }));
-  const [events, status, jobs, mirror, lessons, desk, lift, intake, todos, parked] = await Promise.all([
+  const [events, status, jobs, mirror, lessons, desk, lift, intake, todos, parked, usage] = await Promise.all([
     part(() => eventsPart(env, now)),
     part(() => statusPart(env)),
     part(async () => jobState(await lastBeats(env), now)),
@@ -221,8 +231,9 @@ export async function buildDigest(env, now = Date.now()) {
     part(() => intakePart(env, now)),
     part(() => todosPart(env)),
     part(async () => parkedPart(await env.HUB_KV.get(PROJECTS_KEY, 'json'), now)),
+    part(async () => usageTop(await readUsage(env, DAYS, now))),
   ]);
-  return maskDeep({ at: new Date(now).toISOString(), date: local(now).date, days: DAYS, events, status, jobs, mirror, lessons, desk, lift, intake, todos, parked });
+  return maskDeep({ at: new Date(now).toISOString(), date: local(now).date, days: DAYS, events, status, jobs, mirror, lessons, desk, lift, intake, todos, parked, usage });
 }
 
 export async function handleDigest(request, env, json, now = Date.now()) {

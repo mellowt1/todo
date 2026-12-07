@@ -229,6 +229,7 @@ import { handleLessons, handleLesson, weekLessons } from './lessons.js';
 import { handleLift, handleLiftDay, liftForMorning } from './lift.js';
 import { handleDoor, doorCron } from './door.js';
 import { handleDigest } from './digest.js';
+import { handleViews } from './views.js';
 import { handleEnergy, handleEnergyDay } from './energy.js';
 import { handleDread, handleDreadDay, dreadCron } from './dread.js';
 import { handleSoundtrack, handleSoundtrackDay } from './soundtrack.js';
@@ -455,6 +456,7 @@ const MODULES = {
   health: (request, env, rest) => handleHealth(request, env, rest, json),
   intake: (request, env, rest, url) => handleIntake(request, env, rest, url, { json, list, code: CODE }),
   event: (request, env, rest, url) => handleEvent(request, env, rest, url, json),
+  views: (request, env, rest) => handleViews(request, env, rest, json),
   hub: (request, env, rest, url, ctx) => {
     const path = rest.join('/');
     if (path === 'lift/day') return handleLiftDay(request, env, json);
