@@ -405,7 +405,9 @@
   /* Where it goes (2026-11-04): Tidy also says where a new task belongs and whether it is an
    * appointment. Typed on Today it may go anywhere; typed on the Lanes tab only to another lane;
    * typed anywhere else, or moved before Tidy answered, it stays where Paul put it. An edit is
-   * never moved. The toast says where it went, and Undo puts back the text, the place and the flag. */
+   * never moved, except an undated appointment on Today that the edit gives a later date: Soon
+   * (weekly fix 2026-11-22). The toast says where it went, and Undo puts back the text, the place
+   * and the flag. */
   async function tidyLater(id, typed, edit, on) {
     if (!navigator.onLine) return;
     const from = items[id] ? items[id].section : null;
