@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { _setAsker, cleanAsk, cleanAnswer, cleanRoutine } from '../src/lift-ask.js';
+import { _setAsker, cleanAsk, cleanAnswer, cleanRoutine, splitPick } from '../src/lift-ask.js';
 
 const CODE = 'abcdefgh23456789';
 const memKV = () => { const m = new Map(); return { m, async get(k, t) { return m.has(k) ? (t === 'json' ? JSON.parse(m.get(k)) : m.get(k)) : null; }, async put(k, v) { m.set(k, v); } }; };
@@ -32,6 +32,27 @@ test('cleanAsk: question required, lists trimmed and capped', () => {
 test('cleanAnswer: empty and repeated picks go', () => {
   const out = cleanAnswer({ answer: ' Hit them twice a week. ', picks: [{ name: 'Romanian Deadlift (Barbell)', why: '3 x 8' }, { name: 'romanian deadlift (barbell)', why: 'again' }, { name: ' ', why: 'x' }] });
   assert.deepEqual(out, { answer: 'Hit them twice a week.', picks: [{ name: 'Romanian Deadlift (Barbell)', why: '3 x 8' }] });
+});
+
+test('cleanAnswer: a bundled pick becomes single picks; known and one-word-tail names stay whole', () => {
+  const known = new Set(['plank', 'crunch', 'rowing, stationary']);
+  const out = cleanAnswer({ answer: 'Core.', picks: [
+    { name: 'Side Plank, Ab Wheel', why: '3 x 10' },
+    { name: 'Plank; Crunch + Side Plank', why: 'again' },
+    { name: 'Rowing, Stationary', why: '10 min' },
+    { name: 'Jogging, Treadmill', why: '10 min' },
+  ] }, known);
+  assert.deepEqual(out.picks, [
+    { name: 'Side Plank', why: '3 x 10' }, { name: 'Ab Wheel', why: '3 x 10' },
+    { name: 'Plank', why: 'again' }, { name: 'Crunch', why: 'again' },
+    { name: 'Rowing, Stationary', why: '10 min' }, { name: 'Jogging, Treadmill', why: '10 min' },
+  ]);
+});
+
+test('splitPick: a comma inside brackets never splits, one between bracketed names does', () => {
+  assert.deepEqual(splitPick('Hip Thrust (Barbell, Single Leg)'), ['Hip Thrust (Barbell, Single Leg)']);
+  assert.deepEqual(splitPick('Side Plank (Bodyweight), Ab Wheel (Bodyweight)'), ['Side Plank (Bodyweight)', 'Ab Wheel (Bodyweight)']);
+  assert.deepEqual(splitPick('Pallof Press (Cable; Half Kneeling) + Dead Bug'), ['Pallof Press (Cable; Half Kneeling)', 'Dead Bug']);
 });
 
 test('cleanRoutine: reps or seconds, known muscles, no repeats; nothing usable is null', () => {
@@ -66,6 +87,9 @@ test('POST /api/lift/:code/ask answers, counts tokens, refuses bad input', async
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { answer: 'Add curls.', picks: [{ name: 'Lying Leg Curl (Machine)', why: '3 x 10-15' }] });
   assert.equal(seen.question, 'hamstrings?');
+  _setAsker(async () => ({ out: { answer: 'Abs.', picks: [{ name: 'Dead Bug, Russian Twist', why: '3 x 12' }] }, usage: null }));
+  const split = await (await post(e, `lift/${CODE}/ask`, { question: 'abs?', more: ['Dead Bug'] })).json();
+  assert.deepEqual(split.picks.map((p) => p.name), ['Dead Bug', 'Russian Twist']);
   assert.ok([...e.HUB_KV.m.keys()].some((k) => k.startsWith('lift-ask:usage:')));
 
   assert.equal((await post(e, `lift/${CODE}/ask`, { question: '' })).status, 400);
