@@ -138,7 +138,7 @@ export async function readItem(env, { files, text, today }) {
     input: res.usage?.input_tokens ?? 0,
     output: res.usage?.output_tokens ?? 0,
     cacheRead: res.usage?.cache_read_input_tokens ?? 0,
-    cacheWrite: res.usage?.cache_creation_input_tokens ?? 0, model: res.model,
+    cacheWrite: res.usage?.cache_creation_input_tokens ?? 0,
   };
   if (res.stop_reason === 'refusal') {
     return { error: 'refused', detail: res.stop_details?.category || null, usage };
