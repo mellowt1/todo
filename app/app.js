@@ -536,7 +536,9 @@
   /* Where it goes (2026-11-04): Tidy also says where a new task belongs and whether it is an
    * appointment. Typed on Today it may go anywhere; typed on the Lanes tab only to another lane;
    * typed anywhere else, or moved before Tidy answered, it stays where Paul put it. An edit is
-   * never moved. The toast says where it went, and Undo puts back the text, the place and the flag. */
+   * never moved, except an undated appointment on Today that the edit gives a later date: Soon
+   * (weekly fix 2026-11-22). The toast says where it went, and Undo puts back the text, the place
+   * and the flag. */
   async function tidyLater(id, typed, edit, on) {
     if (!navigator.onLine) return;
     const from = items[id] ? items[id].section : null;
@@ -550,10 +552,15 @@
       // Tidy also guesses the energy the task takes; it shows outlined until Paul confirms it.
       const guess = LEVELS.includes(d.energy) && !it.energy && !it.energyGuess ? { energyGuess: d.energy } : null;
       const may = on === 'today' ? PLACES : on === 'lanes' ? LANES : [];
-      const to = !edit && it.section === from && may.includes(d.place) && d.place !== it.section ? d.place : null;
       const was = it.appt === true;
       const appt = typeof d.appt === 'boolean' ? d.appt : was;
       const text = d.changed && d.text ? d.text : it.text;
+      // An undated appointment that gets a later date in an edit (weekly fix 2026-11-22, after Paul
+      // moved "Peronik call" and a coffee with Monica from Today to Soon himself): it sat in Today
+      // only for want of a date, so it goes to Soon like a new one; the hub brings it back on its day.
+      const due = nameParts({ text }).due;
+      const dated = edit && from === 'today' && it.section === 'today' && undatedAppt(it) && due && due > ymd(new Date());
+      const to = dated ? 'soon' : !edit && it.section === from && may.includes(d.place) && d.place !== it.section ? d.place : null;
       const section = to || it.section;
       // The skill: Tidy's pick for a task that has none yet; one Paul picked is never replaced.
       const skill = it.skill ? it.skill : TASK_SKILLS.includes(d.skill) ? d.skill : null;

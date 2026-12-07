@@ -1,7 +1,8 @@
 // Where Tidy puts a new task (2026-11-04), against a mocked Worker: typed on Today it goes where
 // Tidy says (Soon for a later date, a lane, Today with "No date yet" for an undated appointment, on
 // top); typed on another tab it stays; Undo puts back text, place and flag; a move of a placed task
-// tells the hub (lessons "moved", with the typed line), also after a reload. Every value is made up.
+// tells the hub (lessons "moved", with the typed line), also after a reload; an undated appointment
+// given a later date in an edit goes to Soon (weekly fix 2026-11-22). Every value is made up.
 //   PORT=8097 npm run serve, then: APP_URL=http://localhost:8097/ npm run place-check
 import { chromium } from 'playwright';
 import { OFF } from './off.mjs';
@@ -125,6 +126,20 @@ for (const [name, viewport] of [['place-phone', { width: 390, height: 844 }], ['
   check(items[psych.id].section === to && items[psych.id].appt === null, name + ': moved to ' + to + ' it is no appointment any more');
   const off = taught.filter((t) => t.kind === 'moved').at(-1);
   check(off && off.before === 'Psychologist visit [today, appointment]' && off.after === 'Psychologist visit [' + to + ']', name + ': and the hub hears it ' + JSON.stringify(off));
+
+  // 5. An undated appointment given a later date in the edit sheet goes to Soon, still an appointment.
+  TIDY['coffee with sam'] = { text: 'Coffee with Sam', changed: true, kind: 'task', place: 'today', appt: true };
+  TIDY['Coffee with Sam next week'] = { text: 'Coffee with Sam · ' + LATER, changed: true, kind: 'task', place: 'soon', appt: true };
+  await add(['coffee with sam']);
+  const sam = byText('Coffee with Sam');
+  check(sam && sam.section === 'today' && sam.appt === true, name + ': an undated coffee stays in Today, flagged');
+  await page.click(`.row[data-id="${sam.id}"] .text`);
+  await page.waitForSelector('#edit:not([hidden])');
+  await page.fill('#editText', 'Coffee with Sam next week');
+  await page.click('#editClose');
+  await sync();
+  check(items[sam.id].section === 'soon' && items[sam.id].appt === true && items[sam.id].text === 'Coffee with Sam · ' + LATER, name + ': given a later date it goes to Soon ' + JSON.stringify(items[sam.id]));
+  check(!taught.some((t) => t.kind === 'moved' && t.after.startsWith('Coffee with Sam')), name + ': and that is no correction');
   check(errors.length === 0, name + ': no page errors ' + errors.join('; '));
   await ctx.close();
 }
