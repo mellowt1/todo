@@ -236,6 +236,49 @@
     return;
   }
 
+  /* Views: which screens and sheets get opened, counted on this phone per day and sent to paul-hub
+   * in one small beacon when the app is hidden (POST /api/views/:code, text/plain, no preflight).
+   * Names only, never content. Nothing is sent without a code, so other people's phones send nothing.
+   * Counts wait in localStorage until a beacon is queued; at most 60 names a day, 8 days kept.
+   *
+   *   Views.view('sheet:edit')   count one opening
+   *   Views.flush()              send what is waiting now (called on hide)
+   *
+   * ADAPT per app: APP, the storage KEY's prefix, hub() (the hub base URL the app already uses),
+   * code() (the code the app already has, or '' when it has none), who() ('' except Kitchen).
+   * Here: below the code check, so a phone without a code counts nothing. Counted: a tab (setSection),
+   * a sheet or the confirm Paul opened (modal), the move menu, the desktop add field, Soon's folds. */
+  const Views = (() => {
+    const APP = 'todo';                        // todo | morning | lift | kitchen | feeling | door
+    const KEY = APP + '.views';                // apps on one origin share localStorage: keep the app in the key
+    const hub = () => API;
+    const code = () => { const c = store.get('todo.code'); return /^[a-z0-9]{16}$/.test(c || '') ? c : ''; }; // the app's own code; '' = send nothing
+    const who = () => '';
+    const MAX_NAMES = 60, KEEP_DAYS = 8;
+    const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+    const load = () => { try { const v = JSON.parse(localStorage.getItem(KEY)); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
+    const save = (v) => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch {} };
+    function view(name) {
+      if (!/^[a-z0-9][a-z0-9:._-]{0,39}$/.test(name)) return;
+      const all = load(), d = today(), day = all[d] || (all[d] = {});
+      if (!(name in day) && Object.keys(day).length >= MAX_NAMES) return;
+      day[name] = Math.min((day[name] || 0) + 1, 2000);
+      const keep = Object.keys(all).sort().slice(-KEEP_DAYS);
+      save(Object.fromEntries(keep.map((k) => [k, all[k]])));
+    }
+    function flush() {
+      const c = code(), days = load();
+      if (!c || !Object.keys(days).length || !navigator.sendBeacon) return;
+      const body = JSON.stringify(who() ? { app: APP, who: who(), days } : { app: APP, days });
+      try { if (navigator.sendBeacon(`${hub()}/api/views/${encodeURIComponent(c)}`, new Blob([body], { type: 'text/plain' }))) save({}); } catch {}
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flush(); else view('open');
+    });
+    view('open');
+    return { view, flush };
+  })();
+
   const KEY = 'todo.v1.' + code;
   const ui = Object.assign({ section: 'today', nudged: false, installOff: false }, store.get('todo.ui') || {});
   const saveUi = () => store.set('todo.ui', ui);
@@ -461,7 +504,7 @@
     $('retName').textContent = nameParts(it).name;
     $('retDate').min = ymd(new Date());
     $('retDate').value = plusDays(ymd(new Date()), 7);
-    openSheet($('ret'), false);
+    openSheet($('ret'), false, undefined, true);
     $('retDate').focus({ preventScroll: true });
   }
   let retId = null;
@@ -1416,6 +1459,7 @@
     for (const t of leaving.values()) clearTimeout(t);
     leaving.clear();
     const was = view;
+    if (s !== (was === 'done' ? 'done' : ui.section)) Views.view(s); // a tab Paul went to; the one on screen again is not counted
     // Leaving Done: a still copy of it stays on top and sinks away over the list.
     const ghost = was === 'done' && s !== 'done' && shownKey === 'done' ? liftCol() : null;
     if (s === 'done') { view = 'done'; doneShown = DONE_PAGE; }
@@ -1897,8 +1941,9 @@
       if (d) reopenRow(d);
       return;
     }
-    if (e.target.closest('.cal-fold')) { calOpen = !calOpen; render(); return; }
-    if (e.target.closest('.rep-fold')) { repsOpen = !repsOpen; render(); return; }
+    // Soon's folds: Views counts the opening, not the closing.
+    if (e.target.closest('.cal-fold')) { calOpen = !calOpen; if (calOpen) Views.view('panel:calendar'); render(); return; }
+    if (e.target.closest('.rep-fold')) { repsOpen = !repsOpen; if (repsOpen) Views.view('panel:repeats'); render(); return; }
     const row = e.target.closest('.row');
     if (!row || row.classList.contains('skeleton')) return;
     const mv = e.target.closest('.swipe-move button');
@@ -1974,6 +2019,7 @@
     const it = items[row.dataset.id];
     if (!it) return;
     if (menuRow && menuRow !== row) expand(menuRow, false);
+    if (!menuOn || menuRow !== row) Views.view('panel:move'); // the move menu (long press, right click, move icon, M)
     menuRow = row;
     menuOn = true;
     menuOpener = anchor || row;
@@ -2069,10 +2115,12 @@
   let keyed = false;
   document.addEventListener('keydown', () => { keyed = true; }, true);
   document.addEventListener('pointerdown', () => { keyed = false; }, true);
-  function modal(open, wrap, opener) {
+  // self: the app opened it by itself (a forced list, a prompt after an add or a tick), so Views does not count it.
+  function modal(open, wrap, opener, self) {
     const box = wrap.querySelector('.sheet, .dialog');
     const back = open ? null : modals.get(wrap);
     if (open) {
+      if (!self && !modals.has(wrap)) Views.view('sheet:' + wrap.id.toLowerCase()); // one already open is not counted again
       box.setAttribute('aria-modal', 'true');
       const el = opener || document.activeElement;
       const row = el && el.closest ? el.closest('#list > [data-id]') : null;
@@ -2097,7 +2145,7 @@
   }
 
   const closingSheets = new Set();
-  function openSheet(wrap, kb, opener) {
+  function openSheet(wrap, kb, opener, self) {
     const sheet = wrap.querySelector('.sheet');
     rest(sheet); // a sheet caught leaving comes back
     rest(wrap.querySelector('.scrim'));
@@ -2106,7 +2154,7 @@
     closingSheets.delete(sheet);
     setKb(sheet, kb === undefined ? keyboard() : kb);
     wrap.hidden = false;
-    modal(true, wrap, opener);
+    modal(true, wrap, opener, self);
   }
   // after always runs once, also when the sheet is opened again before it has left.
   function closeSheet(wrap, after, refocus = true) {
@@ -2379,6 +2427,7 @@
   let inlineOn = false;
   function showInline() {
     const shut = $('inlineAdd').hidden;
+    if (!inlineOn) Views.view('panel:add'); // the desktop add field, as sheet:capture is on the phone
     rest(inlineSlot); // one on its way out comes back
     $('inlineAdd').hidden = false;
     inlineOn = true;
@@ -3794,7 +3843,7 @@
     sortOpen = true;
     sortStack.load(list);
     paintSortHead();
-    openSheet($('sort'), 0, sortForced ? null : $('energySort'));
+    openSheet($('sort'), 0, sortForced ? null : $('energySort'), sortForced);
     $('sortStage').focus({ preventScroll: true });
     askGuesses();
   }
@@ -4697,7 +4746,7 @@
     waitStackForcedClose = waitForced;
     waitStack.load(list);
     paintWaitHead();
-    openSheet($('waitList'), 0, waitForced ? null : $('waitLine'));
+    openSheet($('waitList'), 0, waitForced ? null : $('waitLine'), waitForced);
     $('waitStage').focus({ preventScroll: true });
   }
   function closeWaitList(after) {
@@ -4727,7 +4776,7 @@
     $('ansMeta').textContent = w ? 'Chased. Waiting since ' + shortDay(w.since) + ', ' + (CHANNEL[w.channel] || '').toLowerCase() : 'Chased';
     $('ansQ').textContent = w ? 'Did ' + name + ' answer about ' + w.what + '?' : 'Did they answer?';
     $('ansStill').textContent = 'Still waiting, chase again' + (ansItem.gap ? ' in ' + ansItem.gap + ' days' : '');
-    const open = () => { openSheet($('answered'), 0, null); $('ansYes').focus({ preventScroll: true }); };
+    const open = () => { openSheet($('answered'), 0, null, true); $('ansYes').focus({ preventScroll: true }); };
     if (modals.size) setTimeout(open, 400); else open();
   }
   function closeAnswered() { ansItem = null; closeSheet($('answered')); }
