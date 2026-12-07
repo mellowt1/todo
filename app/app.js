@@ -44,12 +44,13 @@
   const EMPTY = { today: 'Nothing for today.', soon: 'Nothing coming up.', someday: 'Nothing for someday.', lanes: 'Nothing in the lanes.', build: 'No app ideas waiting.', fun: 'Nothing fun lined up yet.', others: 'Nothing for other people.' };
   const LEVELS = ['wired', 'normal', 'drained'];
   const LNAME = { wired: 'Wired', normal: 'Normal', drained: 'Drained' };
-  const FILL = { wired: 12, normal: 7, drained: 2.5 };
+  const FILL = { wired: 12.75, normal: 7.45, drained: 2.65 }; // of the 12.75 inside the kit battery
   // A battery whose fill is the level. label: an image with a name; without, decoration.
-  const battSvg = (level, label) => '<svg class="batt" width="20" height="12" viewBox="0 0 20 12"' + (label ? ' role="img" aria-label="' + label + '"' : ' aria-hidden="true"') + '>' +
-    '<rect x="0.75" y="0.75" width="16" height="10.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.5"/>' +
-    '<rect x="17.5" y="3.75" width="1.75" height="4.5" rx="0.8" fill="currentColor"/>' +
-    '<rect x="2.75" y="2.75" width="' + FILL[level] + '" height="6.5" rx="1.2" fill="currentColor"/></svg>';
+  // Kit v2: the kit's battery outline, its 24 grid cropped to the battery so the box stays 20 x 12,
+  // and the level as a data mark (data-art) inside it.
+  const battSvg = (level, label) => '<svg class="ic batt" width="20" height="12" viewBox="1.58 5.75 20.84 12.5"' + (label ? ' role="img" aria-label="' + label + '"' : ' aria-hidden="true"') + '>' +
+    '<use href="#i-battery" width="24" height="24"/>' +
+    '<g data-art><rect x="4.375" y="9.375" width="' + FILL[level] + '" height="5.25" rx="1" fill="currentColor" stroke="none"/></g></svg>';
   const MAX_TEXT = 500;
   const MAX_BATCH = 200;
   const MAX_BODY = 150000;
@@ -950,9 +951,9 @@
     return { id: series.slice(0, 20) + date.replace(/-/g, ''), text, section: date <= today ? 'today' : 'soon', done: false, doneAt: null, pos: at, repeat: it.repeat, series };
   }
   const longDay = (d) => { const t = new Date(d + 'T12:00:00'); return DAYS[t.getDay()] + ' ' + t.getDate() + ' ' + MONTHS[t.getMonth()]; };
-  const WEEK_ICON = '<svg class="ic tweek" width="13" height="13" viewBox="0 0 16 16" role="img" aria-label="This week"><path d="M3.5 14V2.5M3.5 2.5h8.2l-1.8 3 1.8 3H3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  const CAL_ICON = '<svg class="ic trep" width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-  const REPEAT_ICON = '<svg class="ic trep" width="13" height="13" viewBox="0 0 16 16" role="img" aria-label="Repeats"><path d="M3 7.5A5 5 0 0 1 12.2 4.6M13 8.5A5 5 0 0 1 3.8 11.4M12.6 1.8v3.2H9.4M3.4 14.2V11h3.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const WEEK_ICON = '<svg class="ic tweek" width="13" height="13" role="img" aria-label="This week"><use href="#i-flag"/></svg>';
+  const CAL_ICON = '<svg class="ic trep" width="13" height="13" aria-hidden="true"><use href="#i-calendar"/></svg>';
+  const REPEAT_ICON = '<svg class="ic trep" width="13" height="13" role="img" aria-label="Repeats"><use href="#i-repeat"/></svg>';
 
   /* ---------- Hiscores ----------
    * The hub pays XP into Paul's real-life Hiscores for every task ticked off; the list shows what
@@ -3041,7 +3042,7 @@
         (cardChanging ? '<button class="card-edit" data-act="keep">Keep ' + esc(ch.title.toLowerCase()) + '</button>' : '');
     }
     const portal = card.portal ? '<a class="card-portal" href="' + esc(card.portal.url) + '" target="_blank" rel="noopener noreferrer"><span>' + esc(card.portal.name) +
-      '<small>' + esc(card.portal.host) + '</small></span><span class="card-open">Open ›</span></a>' : '';
+      '<small>' + esc(card.portal.host) + '</small></span><span class="card-open">Open<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-chev-right"/></svg></span></a>' : '';
     let foot;
     if (card.done) {
       const pick = card.pick !== null && card.options[card.pick] ? ' · ' + card.options[card.pick].title.toLowerCase() : '';
@@ -3210,7 +3211,7 @@
     if (sk.error) return top + '<p class="ap-say">' + esc(sk.error) + '</p><button class="card-done" data-act="skreload">Try again</button></div>';
     const r = sk.role;
     if (!r) return top + '<button class="card-done" data-act="track">Track this role</button><p class="card-note">Claude reads the vacancy once and lists what it asks for, then checks it against your side. About 3 cents.</p></div>';
-    const open = '<a class="card-portal sk-open" href="' + esc(hrefOf(SKILLS + r.id)) + '" target="_blank" rel="noopener"><span>Open in Skills</span><span class="card-open">›</span></a>';
+    const open = '<a class="card-portal sk-open" href="' + esc(hrefOf(SKILLS + r.id)) + '" target="_blank" rel="noopener"><span>Open in Skills</span><span class="card-open"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-chev-right"/></svg></span></a>';
     if (r.state === 'reading') return top + '<p class="sk-wait">Claude is reading the vacancy…</p></div>';
     if (r.state === 'needs_text') return top + '<p class="ap-say">The vacancy page could not be read. Paste its text in Skills.</p>' + open + '</div>';
     if (r.state === 'failed') return top + '<p class="ap-say">' + esc(r.error || 'Claude could not read this one.') + '</p>' + open + '</div>';
@@ -3251,7 +3252,7 @@
     const it = items[apId];
     const task = it ? it.text.replace(/^Apply:\s*/i, '').replace(INTAKE_MARK, '') : '';
     const head = '<p class="card-want">' + esc(task) + '</p>';
-    const link = it && it.link ? '<a class="card-portal" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer"><span>Vacancy<small>' + esc(hostOf(it.link)) + '</small></span><span class="card-open">Open ›</span></a>' : '';
+    const link = it && it.link ? '<a class="card-portal" href="' + esc(it.link) + '" target="_blank" rel="noopener noreferrer"><span>Vacancy<small>' + esc(hostOf(it.link)) + '</small></span><span class="card-open">Open<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-chev-right"/></svg></span></a>' : '';
     if (!ap || ap.loading) { body.innerHTML = head + '<p class="ap-wait">Loading…</p>'; return; }
     if (ap.error) { body.innerHTML = head + '<p class="ap-say">' + esc(ap.error) + '</p><button class="card-done" data-act="reload">Try again</button>'; return; }
     if (ap.state === 'none') {
@@ -3271,7 +3272,7 @@
       '<div class="ap-fit fit-' + FIT(d.fit) + '"><b>Fit ' + d.fit + '/10</b><span>' + esc(d.fitLine) + '</span><small>Uses your ' + esc(d.cvLabel) + ' CV' + (d.deadline ? ' · closes ' + esc(d.deadline) : '') + '</small></div>' +
       '<div class="ap-folder"><span class="meta">Folder ready on your PC</span><b>' + esc(folder) + '</b><small>Documents › Paul - Job Search &amp; Career › Applications</small></div>' +
       gaps +
-      '<details class="ap-more"><summary>Letter · ' + (d.lang === 'nl' ? 'Dutch' : 'English') + '</summary><p class="hb-draft ap-letter">' + esc(d.letter) + '</p>' +
+      '<details class="ap-more"><summary>Letter · ' + (d.lang === 'nl' ? 'Dutch' : 'English') + '<svg class="ic ap-chev" width="16" height="16" aria-hidden="true"><use href="#i-chev-right"/></svg></summary><p class="hb-draft ap-letter">' + esc(d.letter) + '</p>' +
       '<div class="hb-btns"><button class="hb-copy" data-act="copy">Copy letter</button></div></details>' +
       link +
       '<p class="hb-note">Nothing is sent. Check the folder, then apply on the site yourself. <button class="hb-again" data-act="queue">Prepare again</button></p>' + skillsHtml();
@@ -4172,10 +4173,12 @@
 
   /* The sheet: per level its playlists (tap to play; the first is what Morning and Day play), a
    * small x to remove, and two chips. Only what needs doing is written out. */
-  const plusSvg = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-  const sparkSvg = '<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1v3.2M7 9.8V13M1 7h3.2M9.8 7H13M2.8 2.8l2 2M9.2 9.2l2 2M11.2 2.8l-2 2M4.8 9.2l-2 2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
-  const playSvg = '<svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true"><path d="M4 2.2v9.6l8-4.8z" fill="currentColor"/></svg>';
-  const xSvg = '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>';
+  // Kit v2: the kit's glyphs from the sprite in index.html.
+  const kitSvg = (id, px) => '<svg class="ic" width="' + px + '" height="' + px + '" aria-hidden="true"><use href="#i-' + id + '"/></svg>';
+  const plusSvg = kitSvg('plus', 18); // the kit's plus at 18 is the old one's size
+  const sparkSvg = kitSvg('music', 16); // made for you: the kit's music
+  const playSvg = kitSvg('play', 14);
+  const xSvg = kitSvg('close', 16);
   const canMakeNow = () => spotify.connected && spotify.canMake;
 
   function renderSound() {

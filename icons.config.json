@@ -1,0 +1,36 @@
+{
+  "source": "../kit-icons/icons.svg",
+  "blocks": [
+    {
+      "file": "app/index.html",
+      "format": "sprite",
+      "ids": {
+        "i-clock": "clock",
+        "i-plus": "plus",
+        "i-check": "check",
+        "i-glyph": "cooked",
+        "i-move": "move",
+        "i-offline": "offline",
+        "i-sync": "sync",
+        "i-share": "share",
+        "i-addbox": "add-box",
+        "i-close": "close",
+        "i-link": "external",
+        "i-music": "music",
+        "i-trash": "trash",
+        "i-clip": "clip",
+        "i-repeat": "repeat",
+        "i-calendar": "calendar",
+        "i-play": "play",
+        "i-battery": "battery",
+        "i-chev-right": "chev-right",
+        "i-chev-left": "chev-left",
+        "i-flag": "flag"
+      }
+    }
+  ],
+  "scan": [
+    "app/index.html",
+    "app/app.js"
+  ]
+}

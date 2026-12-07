@@ -27,3 +27,6 @@ screenshots/lookset/
 
 # Release 4 AFTER screenshots for Paul
 screenshots/r4/
+
+# Diffs from npm run icons-baseline when a screen changed
+test/icons-baseline/_diff/

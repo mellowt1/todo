@@ -31,7 +31,9 @@
     "soundtrack-check": "node scripts/soundtrack-check.mjs",
     "restless-check": "node scripts/restless-check.mjs",
     "fold-check": "node scripts/fold-check.mjs",
-    "cal-check": "node scripts/cal-check.mjs"
+    "cal-check": "node scripts/cal-check.mjs",
+    "icons-check": "node scripts/icons-check.mjs",
+    "icons-baseline": "node scripts/icons-baseline.mjs"
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
