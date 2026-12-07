@@ -3,7 +3,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { _setApplier, postingFromHtml, toDraft, decode, CVS_KEY, QUEUE_KEY } from '../src/apply.js';
+import { _setApplier, postingFromHtml, toDraft, decode, systemFor, PLAIN_LETTER, CVS_KEY, QUEUE_KEY } from '../src/apply.js';
 import { memNamespace } from './mem.js';
 
 const CODE = 'abcdefgh23456789';
@@ -40,6 +40,14 @@ test('postingFromHtml: JobPosting data first, junk after the JSON tolerated; pla
   const q = postingFromHtml('<title>A &amp; B</title><script>x()</script><p>Hello <b>there</b></p>');
   assert.deepEqual([q.title, q.text], ['A & B', 'A & B Hello there']);
   assert.equal(decode('&#13;&euro;&#x41;&nbsp;'), '\r&euro;A ');
+});
+
+test('systemFor: the plain-writing rules sit in the letter step, before the CVs', () => {
+  const s = systemFor(CVS.versions);
+  const rules = s.indexOf(PLAIN_LETTER[0]);
+  assert.ok(rules > s.indexOf('5. Write the cover letter') && rules < s.indexOf('<cv key="defensie"'));
+  assert.ok(s.includes('niet alleen X, maar ook Y') && s.includes('his letters win'));
+  assert.ok(!/[–—]/.test(PLAIN_LETTER.join('\n')), 'the rules themselves use no dashes');
 });
 
 test('toDraft: fit clamped, three gaps, no dashes, asks and deadline kept, bad date dropped', () => {

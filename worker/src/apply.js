@@ -103,6 +103,21 @@ const Draft = (keys) => z.object({
   letter: z.string().max(4000).describe('the cover letter, in the vacancy language'),
 });
 
+/* So the letter reads as Paul's, not a chatbot's. Cut down for cover letters from blader/humanizer
+ * (MIT, v4.0.0), which lists the tells Wikipedia editors use to spot AI writing. */
+export const PLAIN_LETTER = [
+  '   Write the letter the way Paul writes, not the way a chatbot writes. Every sentence must add a fact the reader does not have yet. Leave out:',
+  '   a) "Not X but Y" contrasts ("niet alleen X, maar ook Y", "het gaat niet om X, maar om Y", "not just X, but Y"), unless both halves carry a fact.',
+  '   b) A closing sentence that repeats its paragraph, and rows of short dramatic fragments.',
+  '   c) Sayings that sound deep ("in de kern", "wat er echt toe doet", "at its core"), run-ups before the point ("Graag stel ik mij voor", "Let me explain") and answers to objections nobody raised ("Ik ben misschien geen ..., maar").',
+  '   d) Lists of three for rhythm (use as many items as the facts have), and several sentences in a row that open the same way ("Bij de ambassade ... Bij RVO ... Bij de DMO").',
+  '   e) Inflated or sales words: passie, gedreven, uitdaging as a goal, cruciaal, essentieel, waardevol, naadloos, toegevoegde waarde, dynamische omgeving, ik ben ervan overtuigd; passionate, driven, crucial, pivotal, valuable, robust, seamless, dynamic, thrive, testament, delve, enhance, showcase, landscape.',
+  '   f) "Fungeert als", "vormt een", "serves as", "stands as": write is/heeft, is/has.',
+  '   g) Praise of the employer ("uw toonaangevende organisatie", "renowned"). Name one concrete thing from the vacancy instead.',
+  '   h) Bold, headings, bullet points and emojis.',
+  '   Vary sentence length. When Paul\'s past letters use one of these habits, his letters win. Before you answer, read the letter once more and rewrite any sentence that still has one of these.',
+];
+
 export function systemFor(cvs) {
   return [
     'You help Paul apply for jobs. You get his CV versions below, one vacancy, and sometimes past motivation letters he wrote himself. You never send anything; Paul reads, edits and sends the letter himself.',
@@ -114,6 +129,7 @@ export function systemFor(cvs) {
     '   When past letters are given, match their voice, sentence length and way of opening and closing; do not copy their sentences or their facts about other employers.',
     '   Start with "Geachte heer/mevrouw," (or "Dear Sir or Madam,") unless the vacancy names a contact person; then use that name. End with "Met vriendelijke groet," or "Kind regards," and then "Paul Ortiz Marín" on its own line.',
     '   Use only facts in the chosen CV. Never invent degrees, dates, employers, numbers, clearances or skills. Plain, confident, not salesy. Never use dashes as punctuation; use commas or full stops.',
+    ...PLAIN_LETTER,
     '',
     'Paul\'s CV versions:',
     ...cvs.map((c) => `\n<cv key="${c.key}" label="${c.label}" lang="${c.lang}">\n${c.text}\n</cv>`),
