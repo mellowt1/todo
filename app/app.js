@@ -898,6 +898,8 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
+  const DAYNAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MONTHNAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const pad = (n) => String(n).padStart(2, '0');
   // A task Intake wrote ends in "[intake]". It shows as a small clip, not as the mark.
   const INTAKE_MARK = /\s*\[intake\]$/;
@@ -1000,19 +1002,20 @@
   // The XP drop (OSRS): what a tick paid rises from the right of the row and fades. Decoration
   // only; the toast already says "Done.". Reduced motion: it fades in place.
   function xpDrop(row, ps) {
+    // Kit v2: one drop for the whole tick, every skill it paid side by side, so two drops never
+    // land on top of each other. It sits on a chip of the page colour, over the row's own icon.
     const r = row.getBoundingClientRect();
-    ps.forEach((p, i) => {
-      const d = document.createElement('div');
-      d.className = 'xpdrop';
-      d.setAttribute('aria-hidden', 'true');
-      d.innerHTML = skillImg(p.skill) + '<span>+' + fmt(p.xp) + '</span>';
-      d.style.top = Math.round(r.top + r.height / 2 - 11) + 'px';
-      d.style.right = Math.round(innerWidth - r.right + 16) + 'px';
-      document.body.append(d);
-      const up = 'translateY(' + -12 * M.dist + 'px)';
-      play(d, [{ opacity: 0, transform: 'none' }, { opacity: 1, offset: 0.12 }, { opacity: 1, offset: 0.7 }, { opacity: 0, transform: up }],
-        { duration: 1300, delay: i * 200, fill: 'both' }).then(() => d.remove());
-    });
+    const d = document.createElement('div');
+    d.className = 'xpdrop';
+    d.setAttribute('aria-hidden', 'true');
+    d.innerHTML = '<span class="xpd">' + ps.map((p) => skillImg(p.skill)).join('') + '</span><span>+' + fmt(xpSum(ps)) + ' XP</span>';
+    d.style.top = Math.round(r.top + r.height / 2 - 12) + 'px';
+    d.style.right = Math.round(innerWidth - r.right + 14) + 'px';
+    document.body.append(d);
+    const up = 'translateY(' + -12 * M.dist + 'px)';
+    // It is there at once (its page-colour fade covers the row's end), holds, then rises and fades.
+    play(d, [{ opacity: 1, transform: 'none' }, { opacity: 1, transform: 'none', offset: 0.7 }, { opacity: 0, transform: up }],
+      { duration: 1300, fill: 'both' }).then(() => d.remove());
   }
   function dueLabel(d) {
     const t = new Date(d + 'T12:00:00');
@@ -1209,6 +1212,10 @@
     document.body.classList.toggle('view-list', view === 'list');
     $('title').textContent = view === 'done' ? 'Done' : LABEL[ui.section];
     document.title = view === 'done' ? 'Done' : 'To-do';
+    // Today's date above the title (kit v2), Today only.
+    const dl = $('dateLine');
+    dl.hidden = !(view === 'list' && ui.section === 'today');
+    if (!dl.hidden) { const d = new Date(now()); dl.textContent = DAYNAME[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHNAME[d.getMonth()]; }
     paintGone();
 
     for (const b of document.querySelectorAll('#switcher button')) {

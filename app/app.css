@@ -1,24 +1,24 @@
-/* To-do. Tokens from the approved Claude Design canvas, Sage green accent. */
-/* Figtree (OFL), latin, one variable file served with the app so it works offline (2026-11-04). */
+/* To-do. Kit v2 (2026-12-07): sharp, Geist, a stronger indigo accent; the tick is the hero. */
+/* Geist (OFL, fonts/geist-OFL.txt), latin, one variable file served with the app so it works offline. */
 @font-face {
-  font-family: 'Figtree'; font-style: normal; font-weight: 300 900; font-display: swap;
-  src: url(fonts/figtree.woff2) format('woff2');
+  font-family: 'Geist'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url(fonts/geist.woff2) format('woff2');
 }
 :root {
   --bg: #FFFFFF;
-  --surface: #F5F5F7;
-  --field: #F5F5F7;
+  --surface: #F4F4F5;
+  --field: #F4F4F5;
   --sheet: #FFFFFF;
-  --text: #1C1C1E;
-  --secondary: #6E6E73;
-  --sep: #E5E5EA;
-  --ring: #88888D;          /* the circle is the main control: 3.5:1 on white, 3.2:1 on the surface (WCAG 1.4.11) */
+  --text: #0A0A0B;
+  --secondary: #6A6A71;     /* 5.4:1 on white */
+  --sep: #E6E6E9;
+  --ring: #8E8E93;          /* the box is the main control: 3.3:1 on white (WCAG 1.4.11) */
   /* Colour means one thing (the kit): done is the shared green with a check, needs you is the
-     sage accent (outline or tint), due now is the shared red with a filled dot, later is grey. */
-  --accent: oklch(.56 .07 145);       /* To-do's sage: fills (add button, tab pill, main button); .56 so white labels reach 4.5:1 */
-  --accent-text: oklch(.48 .07 145);  /* sage as text, focus rings, caret: 6.3:1 on white */
-  --accent-soft: oklch(.58 .07 145 / .14);
-  --accent-wash: oklch(.58 .07 145 / .08); /* a row that needs you */
+     indigo accent (outline or tint), due now is the shared red with a filled dot, later is grey. */
+  --accent: oklch(.52 .2 275);        /* To-do's indigo: fills (add button, main button); white labels 6:1 */
+  --accent-text: oklch(.49 .2 275);   /* indigo as text, focus rings, caret */
+  --accent-soft: oklch(.52 .2 275 / .11);
+  --accent-wash: oklch(.52 .2 275 / .06); /* a row that needs you */
   --done: oklch(.66 .14 160);
   --done-text: oklch(.50 .12 160);    /* done green as text: 5.6:1 on white */
   --done-soft: oklch(.66 .14 160 / .16);
@@ -32,7 +32,7 @@
   --danger: var(--due-text);          /* one red */
   --toast: #1C1C1E;
   --toast-text: #F2F2F7;
-  --toast-accent: oklch(.78 .08 145);
+  --toast-accent: oklch(.80 .11 275);
   --scrim: rgba(0, 0, 0, 0.28);
   --shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
   --hover: rgba(127, 127, 127, 0.08); /* desktop hover wash */
@@ -45,10 +45,11 @@
   /* Side gutters clear the notch and the rounded corners in landscape. */
   --gut-l: max(20px, env(safe-area-inset-left));
   --gut-r: max(20px, env(safe-area-inset-right));
-  --font: 'Figtree', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font: 'Geist', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --bar-bg: rgba(245, 245, 247, 0.82);  /* the floating switcher, over the list */
-  --fab-shadow: 0 8px 24px oklch(.58 .07 145 / .28), 0 2px 4px rgba(0, 0, 0, 0.08);
+  --bar-bg: rgba(244, 244, 245, 0.86);  /* the floating switcher, over the list */
+  --bar-shadow: 0 0 0 0.5px rgba(10, 10, 11, 0.08), 0 1px 2px rgba(10, 10, 11, 0.04), 0 10px 28px rgba(10, 10, 11, 0.10);
+  --fab-shadow: 0 1px 2px oklch(.52 .2 275 / .30), 0 10px 24px oklch(.52 .2 275 / .30);
   --card: #FFFFFF;          /* a swipe card, raised on its stage */
   /* The shared kit (Phase 2, approved 2026-12-06): one curve, four timings, four radii, one tap
      size, one row height. app.js reads the timings into M. Nothing overshoots, nothing loops. */
@@ -78,19 +79,19 @@
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #000000;
-    --surface: #1C1C1E;
-    --field: #2C2C2E;
-    --sheet: #1C1C1E;
-    --text: #F2F2F7;
+    --surface: #161618;
+    --field: #232326;
+    --sheet: #161618;
+    --text: #F4F4F5;
     --secondary: #8E8E93;
-    --sep: #2C2C2E;
+    --sep: #262629;
     --ring: #636366;          /* 3.5:1 on black */
-    /* Dark: one sage for fills and text, 8.7:1 on black and 7.1:1 on a sheet; black labels on it. */
-    --accent: oklch(.72 .08 145);
-    --accent-text: oklch(.72 .08 145);
-    --on-accent: #000000;
-    --accent-soft: oklch(.72 .08 145 / .16);
-    --accent-wash: oklch(.72 .08 145 / .10);
+    /* Dark: the indigo stays saturated for fills (white labels 4.6:1), a lighter one for text. */
+    --accent: oklch(.57 .2 277);
+    --accent-text: oklch(.77 .12 278);
+    --on-accent: #FFFFFF;
+    --accent-soft: oklch(.62 .18 277 / .22);
+    --accent-wash: oklch(.62 .18 277 / .12);
     --done: oklch(.74 .14 160);       /* 9.7:1 on black */
     --done-text: oklch(.74 .14 160);
     --done-soft: oklch(.74 .14 160 / .18);
@@ -107,9 +108,10 @@
     --amber-ink: #F0C27A;
     --late-bg: #3A1D20;
     --thumb-shadow: none;
-    --bar-bg: rgba(28, 28, 30, 0.82);
-    --fab-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
-    --card: #3A3A3C;
+    --bar-bg: rgba(30, 30, 33, 0.82);
+    --bar-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.6);
+    --fab-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+    --card: #2A2A2D;
   }
 }
 
@@ -121,6 +123,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font: var(--fs-body)/1.35 var(--font);
+  letter-spacing: -0.011em;  /* Geist at text sizes */
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
 }
@@ -142,7 +145,9 @@ body.view-done .list-only, body.view-list .done-only { display: none !important;
 /* ---------- Header ---------- */
 .top { padding: var(--top) var(--gut-r) 8px var(--gut-l); display: flex; flex-direction: column; }
 .title-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
-h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.025em; line-height: 1.1; }
+h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; }
+/* Today's date above the title (app.js renderChrome), small and quiet. */
+.date-line { margin: 0 0 2px; font-size: var(--fs-meta); font-weight: 500; letter-spacing: 0; color: var(--secondary); font-variant-numeric: tabular-nums; }
 .icon-btn { width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--secondary); margin-right: -10px; }
 .text-btn { height: 44px; padding: 0 4px; color: var(--accent-text); font-size: var(--fs-body); font-weight: 600; }
 /* Press (the kit): every tap answers with scale .97 on --t-press (a touchstart listener in app.js
@@ -176,12 +181,12 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
 .list:empty { padding-bottom: 0; }
 .row { position: relative; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* Soon: where the undated tasks start (2026-10-21). Plain text, like the Done day heads. */
-.sublabel { list-style: none; padding: 20px var(--gut-r) 6px calc(var(--gut-l) + 38px); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--secondary); }
+.sublabel { list-style: none; padding: 20px var(--gut-r) 6px calc(var(--gut-l) + 36px); font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--secondary); }
 /* Hairlines start at the text, and stay there while a row swipes. */
-.row + .row::before { content: ""; position: absolute; z-index: 2; left: calc(var(--gut-l) + 38px); right: var(--gut-r); top: 0; border-top: 0.5px solid var(--sep); pointer-events: none; }
+.row + .row::before { content: ""; position: absolute; z-index: 2; left: calc(var(--gut-l) + 36px); right: var(--gut-r); top: 0; border-top: 1px solid var(--sep); pointer-events: none; }
 .row-inner {
   position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 14px;
-  min-height: 52px; padding: 14px var(--gut-r) 14px var(--gut-l); background: var(--bg); touch-action: pan-y;
+  min-height: 54px; padding: 15px var(--gut-r) 15px var(--gut-l); background: var(--bg); touch-action: pan-y;
 }
 /* The plain iOS cell highlight: on after a still press, and on while the move menu is open. */
 .row.pressing .row-inner, .row.menu-open .row-inner { background: var(--surface); }
@@ -190,8 +195,8 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
   .row.pressing .row-inner { transition: none; }
 }
 .row .text {
-  flex: 1; min-width: 0; font-size: var(--fs-body); line-height: 1.35; overflow-wrap: anywhere; cursor: default;
-  display: flex; align-items: baseline; gap: 8px;
+  flex: 1; min-width: 0; font-size: var(--fs-body); line-height: 1.32; overflow-wrap: anywhere; cursor: default;
+  display: flex; align-items: baseline; gap: 10px;
   transition: color var(--t-exit) var(--ease);
 }
 .row .text .tname { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
@@ -211,10 +216,10 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
 .tsub::before { content: ""; flex-shrink: 0; width: 7px; height: 7px; border-radius: var(--r-pill); background: var(--accent); }
 .row.chase .row-inner { align-items: center; }
 .wsnooze {
-  position: relative; flex-shrink: 0; height: 36px; padding: 0 14px; border-radius: var(--r-pill);
-  box-shadow: inset 0 0 0 1.5px var(--accent); color: var(--accent-text); font-size: 14px; font-weight: 600; white-space: nowrap;
+  position: relative; flex-shrink: 0; height: 32px; padding: 0 12px; border-radius: var(--r-pill);
+  background: var(--accent-soft); color: var(--accent-text); font-size: var(--fs-meta); font-weight: 600; letter-spacing: 0; white-space: nowrap;
 }
-.wsnooze::after { content: ""; position: absolute; inset: -4px 0; } /* 44px to tap */
+.wsnooze::after { content: ""; position: absolute; inset: -6px 0; } /* 44px to tap */
 .wsnooze:disabled { opacity: 0.45; }
 .wsnooze:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 .tdue { color: var(--secondary); font-size: var(--fs-meta); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -234,8 +239,10 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
 /* The tick (the kit): the circle fills done green in 120ms while the check stroke draws in 180ms,
    the text greys, the row holds a beat (app.js HOLD), then the list closes the gap. No pop. */
 .row.ticked .text { color: var(--secondary); }
+/* Kit v2: a rounded square, 22px, sharper than the old ring; --box-r holds the corner. */
+:root { --box: 22px; --box-r: 7px; }
 .circle {
-  flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--r-pill); border: 1.5px solid var(--ring);
+  flex-shrink: 0; width: var(--box); height: var(--box); margin-top: 1px; border-radius: var(--box-r); border: 1.5px solid var(--ring);
   display: flex; align-items: center; justify-content: center; color: var(--on-done); position: relative;
   transition: background-color var(--t-press) var(--ease), border-color var(--t-press) var(--ease), var(--press);
 }
@@ -245,7 +252,7 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
 .circle .ic { stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset 180ms var(--ease-out); }
 .circle.checked { background: var(--done); border-color: var(--done); }
 .circle.checked .ic { stroke-dashoffset: 0; }
-.circle-static { flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--r-pill); border: 1.5px solid var(--ring); }
+.circle-static { flex-shrink: 0; width: var(--box); height: var(--box); border-radius: var(--box-r); border: 1.5px solid var(--ring); }
 /* On the phone the move button is there for VoiceOver only; a finger swipes left instead. */
 @media (max-width: 899px) {
   .move-btn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -292,9 +299,9 @@ h1 { margin: 0; font-size: var(--fs-title); font-weight: 700; letter-spacing: -0
 .drow { position: relative; margin: 0 var(--gut-r) 0 var(--gut-l); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 48px; }
 .dbtn { display: flex; align-items: flex-start; gap: 14px; width: 100%; min-height: var(--row); padding: 12px 0; text-align: left; }
 /* No line under a day header; the line starts at the text. */
-.drow + .drow::before { content: ""; position: absolute; left: 38px; right: 0; top: 0; border-top: 0.5px solid var(--sep); pointer-events: none; }
+.drow + .drow::before { content: ""; position: absolute; left: 36px; right: 0; top: 0; border-top: 1px solid var(--sep); pointer-events: none; }
 .dcheck {
-  flex-shrink: 0; width: 24px; height: 24px; border-radius: var(--r-pill); background: var(--done); border: 1.5px solid var(--done);
+  flex-shrink: 0; width: var(--box); height: var(--box); margin-top: 1px; border-radius: var(--box-r); background: var(--done); border: 1.5px solid var(--done);
   color: var(--on-done); display: flex; align-items: center; justify-content: center;
   transition: background-color var(--t-press) var(--ease), border-color var(--t-press) var(--ease);
 }
@@ -357,16 +364,18 @@ body.ready .seg.instant::before, body.ready .seg.instant button { transition: no
 /* The switcher (the kit, 2026-12-06): one frosted pill floating over the list, the add button beside
    it in the same bottom row (as Day's mic). One sage pill glides under the labels on --t-move and
    the label colour follows. --n is how many tabs show: Someday leaves when it is empty (app.js OFF). */
+/* Kit v2: the pill under the label is ink, not the accent; the accent is kept for the add button
+   and for what needs you, so it means one thing. 56 tall, like the add button. */
 #switcher {
-  position: fixed; left: var(--gut-l); right: calc(var(--gut-r) + 60px + 10px); bottom: var(--bottom); z-index: 10;
-  --n: 4; height: 60px; padding: 6px; gap: 0; border-radius: var(--r-pill);
-  background: var(--bar-bg); -webkit-backdrop-filter: saturate(1.6) blur(16px); backdrop-filter: saturate(1.6) blur(16px);
-  box-shadow: 0 0 0 0.5px var(--sep), 0 8px 24px rgba(0, 0, 0, 0.08);
+  position: fixed; left: var(--gut-l); right: calc(var(--gut-r) + 56px + 10px); bottom: var(--bottom); z-index: 10;
+  --n: 4; height: 56px; padding: 5px; gap: 0; border-radius: var(--r-pill);
+  background: var(--bar-bg); -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px);
+  box-shadow: var(--bar-shadow);
 }
-#switcher::before { top: 6px; left: 6px; height: 48px; width: calc((100% - 12px) / var(--n)); border-radius: var(--r-pill); transform: translateX(calc(var(--i) * 100%)); }
-#switcher button { height: 48px; border-radius: var(--r-pill); font-size: 17px; font-weight: 600; color: var(--text); white-space: nowrap; }
-#switcher button::after { inset: -6px 0; } /* the full bar height */
-#switcher button[aria-current="page"] { color: var(--on-accent); }
+#switcher::before { top: 5px; left: 5px; height: 46px; width: calc((100% - 10px) / var(--n)); border-radius: var(--r-pill); background: var(--text); transform: translateX(calc(var(--i) * 100%)); }
+#switcher button { height: 46px; border-radius: var(--r-pill); font-size: 16px; font-weight: 500; color: var(--text); white-space: nowrap; }
+#switcher button::after { inset: -5px 0; } /* the full bar height */
+#switcher button[aria-current="page"] { color: var(--bg); font-weight: 600; }
 #switcher .scount { color: inherit; font-weight: 500; opacity: 0.6; }
 #switcher button[aria-current="page"] .scount { opacity: 0.8; }
 /* Four tabs (Someday holds a task) are narrower: smaller labels, no counts. */
@@ -379,7 +388,7 @@ html:not([data-gone~="someday"]) #switcher .scount { display: none; }
   }
 }
 .fab {
-  position: fixed; right: var(--gut-r); bottom: var(--bottom); z-index: 11; width: 60px; height: 60px; border-radius: var(--r-pill);
+  position: fixed; right: var(--gut-r); bottom: var(--bottom); z-index: 11; width: 56px; height: 56px; border-radius: var(--r-pill);
   background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center;
   box-shadow: var(--fab-shadow);
 }
@@ -390,11 +399,11 @@ html:not([data-gone~="someday"]) #switcher .scount { display: none; }
 /* Done closing: a still copy of it sinks away over the list. */
 .col-ghost { position: fixed; z-index: 5; margin: 0; overflow: hidden; background: var(--bg); pointer-events: none; }
 .toast {
-  position: fixed; left: var(--gut-l); right: var(--gut-r); bottom: calc(var(--bottom) + 60px + 12px); z-index: 12; height: 56px; padding: 0 8px 0 16px;
-  border-radius: var(--r-2); background: var(--toast); color: var(--toast-text); display: flex; align-items: center; justify-content: space-between;
-  font-size: var(--fs-body); animation: toast-in var(--t-move) var(--ease);
+  position: fixed; left: var(--gut-l); right: var(--gut-r); bottom: calc(var(--bottom) + 56px + 12px); z-index: 12; height: 50px; padding: 0 4px 0 18px;
+  border-radius: 16px; background: var(--toast); color: var(--toast-text); display: flex; align-items: center; justify-content: space-between;
+  font-size: 16px; font-weight: 500; box-shadow: 0 10px 28px rgba(10, 10, 11, 0.18); animation: toast-in var(--t-move) var(--ease);
 }
-.toast button { height: 44px; padding: 0 12px; color: var(--toast-accent); font-size: var(--fs-body); font-weight: 600; }
+.toast button { height: 44px; padding: 0 14px; color: var(--toast-accent); font-size: 16px; font-weight: 600; }
 body.view-done .toast { bottom: var(--bottom); right: var(--gut-r); } /* no add button in Done */
 /* On translate, so the desktop centring (transform) is never touched. */
 @keyframes toast-in { from { opacity: 0; translate: 0 calc(12px * var(--dist)); } }
@@ -800,16 +809,21 @@ textarea#editText:focus-visible { outline: 2px solid var(--accent-text); outline
 /* ---------- Hiscores layer (app.js, Hiscores) ---------- */
 /* Today's progress under the title: a line of text and a thin bar that fills by transform. */
 /* One line: the count, then the bar filling the rest of it. */
-.progress { display: flex; align-items: center; gap: 12px; margin: 6px 0 4px; }
-.pbar { display: block; flex: 1; height: 6px; border-radius: var(--r-pill); background: var(--surface); overflow: hidden; }
+.progress { display: flex; align-items: center; gap: 12px; margin: 10px 0 2px; }
+.pbar { display: block; flex: 1; height: 4px; border-radius: var(--r-pill); background: var(--sep); overflow: hidden; }
 #progressFill { display: block; height: 100%; border-radius: var(--r-pill); background: var(--done); transform-origin: left center; transform: scaleX(0); }
 body.ready #progressFill { transition: transform var(--t-move) var(--ease); }
-#progressText { flex-shrink: 0; font-weight: 500; font-variant-numeric: tabular-nums; }
+#progressText { flex-shrink: 0; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+#progressN { color: var(--text); font-weight: 600; }
 /* The XP drop: rises from the row's right edge and fades (app.js xpDrop). */
 .xpdrop {
-  position: fixed; z-index: 13; display: flex; align-items: center; gap: 5px; pointer-events: none;
-  font-size: 15px; font-weight: 700; color: var(--done-text); font-variant-numeric: tabular-nums;
+  position: fixed; z-index: 13; display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 6px 0 28px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--bg) 24px);
+  font-size: 14px; font-weight: 650; letter-spacing: 0; color: var(--done-text); font-variant-numeric: tabular-nums;
 }
+/* The row's own meta (date, skill) steps aside while the drop sits over it. */
+.row.ticked .tmeta { opacity: 0; transition: opacity var(--t-press) var(--ease); }
+.xpd { display: inline-flex; align-items: center; gap: 2px; margin-right: -4px; }
 .xpdrop .skill { width: 16px; height: 16px; }
 /* Today cleared: the day's XP by skill. */
 .rewards { width: 100%; max-width: 360px; display: flex; flex-direction: column; align-items: center; gap: 14px; margin-top: 2px; }
