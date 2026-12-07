@@ -107,10 +107,11 @@ export function cleanRoutine(r) {
 
 /* Pure: one pick name -> the exercises in it. "Side Plank, Ab Wheel" is two picks: Paul skipped
  * bundled lists and added single ones (lessons, 2026-11-15). A name he knows stays whole, and so
- * does one with a one-word part he does not know ("Rowing, Stationary"). */
+ * does one with a one-word part he does not know ("Rowing, Stationary"). A comma inside brackets
+ * never splits: "Hip Thrust (Barbell, Single Leg)" is one exercise. */
 export function splitPick(name, known = new Set()) {
   if (known.has(name.toLowerCase())) return [name];
-  const parts = name.split(/\s*(?:[,;]|\s\+\s)\s*/).filter(Boolean);
+  const parts = name.split(/\s*(?:[,;]|\s\+\s)\s*(?![^()]*\))/).filter(Boolean);
   if (parts.length < 2) return [name];
   return parts.every((p) => known.has(p.toLowerCase()) || p.split(' ').length > 1) ? parts : [name];
 }

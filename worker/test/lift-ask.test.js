@@ -2,7 +2,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { _setAsker, cleanAsk, cleanAnswer, cleanRoutine } from '../src/lift-ask.js';
+import { _setAsker, cleanAsk, cleanAnswer, cleanRoutine, splitPick } from '../src/lift-ask.js';
 
 const CODE = 'abcdefgh23456789';
 const memKV = () => { const m = new Map(); return { m, async get(k, t) { return m.has(k) ? (t === 'json' ? JSON.parse(m.get(k)) : m.get(k)) : null; }, async put(k, v) { m.set(k, v); } }; };
@@ -47,6 +47,12 @@ test('cleanAnswer: a bundled pick becomes single picks; known and one-word-tail 
     { name: 'Plank', why: 'again' }, { name: 'Crunch', why: 'again' },
     { name: 'Rowing, Stationary', why: '10 min' }, { name: 'Jogging, Treadmill', why: '10 min' },
   ]);
+});
+
+test('splitPick: a comma inside brackets never splits, one between bracketed names does', () => {
+  assert.deepEqual(splitPick('Hip Thrust (Barbell, Single Leg)'), ['Hip Thrust (Barbell, Single Leg)']);
+  assert.deepEqual(splitPick('Side Plank (Bodyweight), Ab Wheel (Bodyweight)'), ['Side Plank (Bodyweight)', 'Ab Wheel (Bodyweight)']);
+  assert.deepEqual(splitPick('Pallof Press (Cable; Half Kneeling) + Dead Bug'), ['Pallof Press (Cable; Half Kneeling)', 'Dead Bug']);
 });
 
 test('cleanRoutine: reps or seconds, known muscles, no repeats; nothing usable is null', () => {
