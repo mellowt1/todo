@@ -64,7 +64,7 @@ for (const [name, viewport] of [['place-phone', { width: 390, height: 844 }], ['
     await page.waitForTimeout(1600);
   };
   const byText = (t) => Object.values(items).find((i) => i.text === t);
-  const tab = async (s) => { await page.locator(`[data-section="${s}"]:visible`).first().click(); await page.waitForTimeout(500); };
+  const tab = async (s) => { if ((await page.textContent('#title')).toLowerCase() === s) return; /* the open list has no spine */ await page.locator(`[data-section="${s}"]:visible`).first().click(); await page.waitForTimeout(500); };
   const sync = () => page.waitForTimeout(1600);
   await open();
 
@@ -106,7 +106,7 @@ for (const [name, viewport] of [['place-phone', { width: 390, height: 844 }], ['
   await open();
   await tab('today');
   const g = byText('Grandpa: Order bed frame');
-  await tab(phone ? 'lanes' : 'others');
+  await tab('others');
   await page.click(`.row[data-id="${g.id}"] .text`, { button: 'right' });
   await page.waitForSelector('.menu:not([hidden]) [data-move="soon"]');
   await page.click('.menu [data-move="soon"]');

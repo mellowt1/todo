@@ -28,7 +28,7 @@
   const PLACES = SECTIONS.concat(LANES); // everywhere a task can be
   const LABEL = { today: 'Today', soon: 'Soon', someday: 'Someday', done: 'Done', lanes: 'Lanes', build: 'Build', fun: 'Fun', others: 'Others' };
   // Where a new task lands: the section on screen, or the first lane on the Lanes tab.
-  const addTo = () => (ui.section === 'lanes' ? LANES[0] : ui.section);
+  const addTo = () => ui.section;
   // Fun and Someday, when OFF: gone from the tabs, the sidebar and every place picker while they
   // hold no open task. One with a task in it (Tidy may still put one there) shows, so a task is
   // never out of sight; so does the one on screen.
@@ -282,6 +282,7 @@
 
   const KEY = 'todo.v1.' + code;
   const ui = Object.assign({ section: 'today', nudged: false, installOff: false }, store.get('todo.ui') || {});
+  if (ui.section === 'lanes') ui.section = 'build'; // the phone's old Lanes tab: each lane is its own list now
   const saveUi = () => store.set('todo.ui', ui);
   // Waiting on (the Waiting section below): the hub's list, read here early because Today's chase
   // rows draw from it (Phase 3).
@@ -420,7 +421,6 @@
   const tail = (it) => (folds(it) ? 2 : onCal(it) ? 1 : 0); // Soon's folds, last: calendar, then repeats
   const countIn = (section) => openIn(section).filter((it) => !tail(it)).length;
   function openIn(section) {
-    if (section === 'lanes') return LANES.flatMap((l) => openIn(l)); // grouped, lane by lane
     const rows = Object.values(items).filter((i) => !i.done && i.section === section);
     if (section === 'someday') return rows.sort((a, b) => b.pos - a.pos);
     const d = new Date(now());
@@ -557,7 +557,7 @@
       if (!d || !it || it.done || it.text !== typed) return;
       // Tidy also guesses the energy the task takes; it shows outlined until Paul confirms it.
       const guess = LEVELS.includes(d.energy) && !it.energy && !it.energyGuess ? { energyGuess: d.energy } : null;
-      const may = on === 'today' ? PLACES : on === 'lanes' ? LANES : [];
+      const may = on === 'today' ? PLACES : [];
       const was = it.appt === true;
       const appt = typeof d.appt === 'boolean' ? d.appt : was;
       const text = d.changed && d.text ? d.text : it.text;
@@ -1202,7 +1202,6 @@
     rollTo($('progressN'), String(ticked));
     $('progressRest').innerHTML = ' of ' + total + '<span class="sr-only"> done</span>';
     $('progressXp').textContent = xp ? fmt(xp) + ' XP' : '';
-    $('progressFill').style.strokeDashoffset = (1 - ticked / total).toFixed(3);
   }
 
   // Today cleared: what the day paid, skill by skill, with the level when the board has it.
@@ -1278,11 +1277,12 @@
       const c = b.querySelector('.count');
       if (c) { const n = countIn(b.dataset.section); c.textContent = n ? String(n) : ''; }
     }
-    // The phone switcher shows how much waits in Soon and Someday, as the sidebar does.
+    // The phone's spines carry the same counts.
     for (const c of document.querySelectorAll('#switcher .scount')) {
       const n = countIn(c.closest('button').dataset.section);
       c.textContent = n ? String(n) : '';
     }
+    placeSpines();
     renderProgress();
     renderEnergy();
     renderRun();
@@ -1290,6 +1290,50 @@
     renderWaitLine();
     if ($('capture').hidden) $('capLabel').textContent = 'Adds to ' + LABEL[addTo()];
     $('install').hidden = !(view === 'list' && showInstall());
+  }
+
+  /* ---------- Spines ----------
+   * Every list is on the screen. The open one takes the room; the others are closed to a spine that
+   * says their name, their next task and how many wait. A spine before the open list stands above it
+   * (the PC: left), one after it below (right), and each is a shade deeper the further it is. */
+  function placeSpines() {
+    const onNow = view === 'done' ? 'done' : ui.section;
+    for (const nav of [document.querySelector('.sidebar'), $('switcher')]) {
+      const all = Array.from(nav.children).filter((b) => b.dataset.section === 'done' || placeShown(b.dataset.section));
+      const at = all.findIndex((b) => b.dataset.section === onNow);
+      const before = at < 0 ? 0 : at;
+      const after = all.length - 1 - at;
+      nav.dataset.before = before;
+      if ((nav.id === 'switcher') !== desk.matches) {
+        const st = document.documentElement.style;
+        st.setProperty('--before', before);
+        st.setProperty('--after', after);
+        document.body.classList.toggle('has-before', before > 0);
+      }
+      all.forEach((b, i) => {
+        const near = Math.abs(i - at);
+        b.classList.toggle('open', i === at);
+        b.classList.toggle('above', i < at);
+        b.classList.toggle('edge', i === 0 || i === all.length - 1);
+        b.style.setProperty('--k', i < at ? i : all.length - 1 - i);
+        b.style.setProperty('--shade', 'var(--s' + Math.min(6, near) + ')');
+        const peek = b.querySelector('.peek');
+        if (!peek) return;
+        const next = openIn(b.dataset.section).find((it) => !tail(it));
+        peek.textContent = next ? nameParts(next).name : '';
+      });
+    }
+  }
+  const spinesNow = () => new Map(Array.from(document.querySelectorAll('.spine')).filter((b) => b.offsetParent !== null || b.getClientRects().length).map((b) => [b, b.getBoundingClientRect()]));
+  // A list opening: each spine glides from where it stood to where it stands now.
+  function glideSpines(was) {
+    if (M.reduced) return;
+    for (const [b, now] of spinesNow()) {
+      const a = was.get(b);
+      if (!a) { play(b, [{ opacity: 0 }, { opacity: 1 }]); continue; }
+      const x = a.left - now.left, y = a.top - now.top;
+      if (x || y) play(b, [{ transform: 'translate(' + x + 'px, ' + y + 'px)' }, { transform: 'none' }]);
+    }
   }
 
   let lastHtml = null;     // the list as last written, without the entrance class; null after a row got inline styles
@@ -1335,29 +1379,14 @@
       const rest = rows.slice(flagged);
       const firstUndated = rest.findIndex((it) => !dueKey(it));
       const undated = soon && firstUndated >= 0 ? flagged + firstUndated : -1;
-      const nDated = soon ? (undated < 0 ? rows.length : undated) - flagged : 0;
-      // Without a flagged group the dated tasks split at a week from now: This week, then Later.
-      const week = plusDays(ymd(new Date(now())), 7);
-      const near = flagged ? 0 : rows.slice(0, nDated).filter((it) => dueKey(it).slice(0, 10) < week).length;
-      const head = (words, n) => '<li class="sublabel">' + words + '<span>' + n + '</span></li>';
-      // Today: what has a day or needs an answer first (openIn puts it on top), then the rest.
-      const isDue = (it) => { const k = dueKey(it); return !!chaseOf(it) || undatedAppt(it) || (!!k && k.slice(0, 10) <= ymd(new Date(now()))); };
-      const nDue = ui.section === 'today' ? rows.filter(isDue).length : 0;
-      const label = (i) => (ui.section === 'today' ? (i === 0 && nDue ? head('Due', nDue) : i === nDue ? head('Open', rows.length - nDue) : '')
-        : !soon ? ''
-        : flagged && i === 0 ? '<li class="sublabel sublabel-week">This week<span>' + flagged + ' left</span></li>'
-        : i === undated ? head('No date', rows.length - undated)
-        : flagged ? (i === flagged ? head('Dated', nDated) : '')
-        : i === 0 && near ? head('This week', near)
-        : i === near ? head('Later', nDated - near) : '');
-      // The Lanes tab: a head for each lane that has tasks, with its count.
-      const lanesTab = ui.section === 'lanes';
-      const laneHead = (it, i) => (i === 0 || rows[i - 1].section !== it.section
-        ? '<li class="sublabel sublabel-lane">' + LABEL[it.section] + '<span>' + rows.filter((r) => r.section === it.section).length + '</span></li>' : '');
+      const dated = flagged && rest.length && dueKey(rest[0]) ? flagged : -1;
+      const label = (i) => (flagged && i === 0 ? '<li class="sublabel sublabel-week">This week<span>' + flagged + ' left</span></li>'
+        : i === dated ? '<li class="sublabel">Dated</li>'
+        : i === undated && i > 0 ? '<li class="sublabel">No date</li>' : '');
       // Others: a quiet head for each person.
       const personHead = (it, i) => (it.section === 'others' && (i === 0 || rows[i - 1].section !== 'others' || personOf(rows[i - 1]) !== personOf(it))
         ? '<li class="sublabel sublabel-person">' + esc(personOf(it) || 'Someone else') + '</li>' : '');
-      html = rows.map((it, i) => (lanesTab ? laneHead(it, i) : label(i)) + personHead(it, i) + rowHtml(it, justAdded.has(it.id))).join('');
+      html = rows.map((it, i) => label(i) + personHead(it, i) + rowHtml(it, justAdded.has(it.id))).join('');
       if (cals.length) {
         html += '<li class="sublabel sublabel-fold"><button type="button" class="rep-fold cal-fold" aria-expanded="' + calOpen + '">' +
           CAL_ICON + cals.length + ' on the calendar</button></li>';
@@ -1577,13 +1606,17 @@
     const was = view;
     if (s !== (was === 'done' ? 'done' : ui.section)) Views.view(s); // a tab Paul went to; the one on screen again is not counted
     // Leaving Done: a still copy of it stays on top and sinks away over the list.
-    const ghost = was === 'done' && s !== 'done' && shownKey === 'done' ? liftCol() : null;
+    const ghost = !desk.matches && was === 'done' && s !== 'done' && shownKey === 'done' ? liftCol() : null;
+    const spines = spinesNow();
+    const byKey = keyed && document.activeElement && document.activeElement.classList.contains('spine');
     if (s === 'done') { view = 'done'; doneShown = DONE_PAGE; }
     else { view = 'list'; ui.section = s; saveUi(); }
     hideInline(true);
     if (docked() && !$('edit').hidden) closeEdit();
     render();
     window.scrollTo(0, 0);
+    if (was === view || desk.matches) glideSpines(spines);
+    if (byKey) $('title').focus({ preventScroll: true }); // the spine is the open list now
     if (was !== view) layer(view === 'done', ghost);
   }
 
@@ -1609,7 +1642,7 @@
   }
   function layer(open, ghost) {
     const col = document.querySelector('.col');
-    const bar = desk.matches ? [] : [$('fab'), $('switcher')];
+    const bar = desk.matches ? [] : [$('switcher')];
     const y = 'translateY(' + 12 * M.dist + 'px)';
     if (colGhost) { colGhost.remove(); colGhost = null; }
     if (open) {
@@ -2436,8 +2469,7 @@
   const capTo = () => capSet.place || (capSet.date > ymd(new Date(now())) && addTo() === 'today' ? 'soon' : addTo());
   function paintCapSet() {
     const ic = (n) => '<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
-    const pi = { today: 'check', soon: 'calendar', someday: 'moon' };
-    $('capPlace').innerHTML = (capTo() === 'today' ? '<i class="tab-dot" aria-hidden="true"></i>' : ic(pi[capTo()] || 'list')) + LABEL[capTo()];
+    $('capPlace').innerHTML = LABEL[capTo()];
     $('capPlace').setAttribute('aria-label', 'List: ' + LABEL[capTo()] + '. Change');
     $('capRepeat').innerHTML = ic('repeat') + (capSet.repeat ? REPEAT_LABEL[capSet.repeat] : 'Repeat');
     $('capRepeat').classList.toggle('on', !!capSet.repeat);
@@ -5041,7 +5073,7 @@
       if (placeShown(s)) { setSection(s); say(LABEL[s]); }
       return;
     }
-    if (k === '4') { setSection(desk.matches ? LANES[0] : 'lanes'); say(LABEL[ui.section]); return; }
+    if (k === '4') { setSection(LANES[0]); say(LABEL[ui.section]); return; }
     if (k === 'ArrowDown' || k === 'ArrowUp') {
       const rs = rows();
       if (!rs.length) return;

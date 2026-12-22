@@ -11,13 +11,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="To-do">
-<meta name="theme-color" content="#FCFCFD" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0D0E10" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#DCE4E3" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0E1B1E" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/familjen.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="view-list">
@@ -46,8 +46,6 @@
   <symbol id="i-chev-right" data-k="chev-right" viewBox="0 0 24 24"><path d="M9 5.5L15.5 12l-6.5 6.5"/></symbol>
   <symbol id="i-chev-left" data-k="chev-left" viewBox="0 0 24 24"><path d="M15 5.5L8.5 12l6.5 6.5"/></symbol>
   <symbol id="i-flag" data-k="flag" viewBox="0 0 24 24"><path d="M8 20.5V5.5M8 6h10.5l-2.5 4 2.5 4H8M5.5 20.5h5"/></symbol>
-  <symbol id="i-moon" data-k="moon" viewBox="0 0 24 24"><path d="M21 13A8 8 0 0 1 11 3a8 8 0 1 0 10 10z"/></symbol>
-  <symbol id="i-list" data-k="list" viewBox="0 0 24 24"><path d="M7.5 6h13M7.5 12h13M7.5 18h13"/><circle cx="3.75" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="3.75" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="3.75" cy="18" r="1.3" fill="currentColor" stroke="none"/></symbol>
   <symbol id="i-send" data-k="arrow-up" viewBox="0 0 24 24"><path d="M12 20.5V7M6 12.5l6-6 6 6"/></symbol>
   <symbol id="i-gym" data-k="dumbbell" viewBox="0 0 24 24"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></symbol>
   <symbol id="i-clean" data-k="cleaning" viewBox="0 0 24 24"><path d="M13.425 2.95l-2.375 8.55M6.775 11.5h9.5l1.425 8.075H5.35zM9.625 15.3v4.275M13.425 15.3v4.275M18.175 3.425l.475 1.425 1.425 .475-1.425 .475-.475 1.425-.475-1.425-1.425-.475 1.425-.475zM5.825 4.85l.38 1.045 1.045 .38-1.045 .38-.38 1.045-.38-1.045-1.045-.38 1.045-.38z"/></symbol>
@@ -62,32 +60,32 @@
 <!-- Intake: the paper-clip opens this. Photos and PDFs go to the Worker, which asks Claude for the dates. -->
 <input id="fileIn" type="file" accept="image/*,application/pdf" multiple hidden tabindex="-1" aria-hidden="true">
 
-<nav class="sidebar" aria-label="Sections">
-  <button id="addDesk" class="add-desk desk-only"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-plus"/></svg><span>Add a task</span><kbd aria-hidden="true">N</kbd></button>
-  <button class="nav-item" data-section="today"><i class="tab-dot" aria-hidden="true"></i><span>Today</span><span class="count"></span></button>
-  <button class="nav-item" data-section="soon"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-calendar"/></svg><span>Soon</span><span class="count"></span></button>
-  <button class="nav-item" data-section="someday"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-moon"/></svg><span>Someday</span><span class="count"></span></button>
-  <div class="nav-head meta">Lanes</div>
-  <button class="nav-item nav-lane" data-section="build"><span>Build</span><span class="count"></span></button>
-  <button class="nav-item nav-lane" data-section="fun"><span>Fun</span><span class="count"></span></button>
-  <button class="nav-item nav-lane" data-section="others"><span>Others</span><span class="count"></span></button>
-  <div class="nav-sep" role="separator"></div>
-  <button class="nav-item nav-done" data-section="done"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-clock"/></svg><span>Done</span></button>
+<!-- Every list is on the screen: one is open, the others are closed to a spine with their next task on it
+     (app.js, Spines). The PC stands them upright, the phone lays them above and below the open list. -->
+<nav class="sidebar" aria-label="Lists">
+  <button class="spine nav-item" data-section="today"><span class="sname">Today</span><span class="peek"></span><span class="count"></span></button>
+  <button class="spine nav-item" data-section="soon"><span class="sname">Soon</span><span class="peek"></span><span class="count"></span></button>
+  <button class="spine nav-item" data-section="someday"><span class="sname">Someday</span><span class="peek"></span><span class="count"></span></button>
+  <button class="spine nav-item" data-section="build"><span class="sname">Build</span><span class="peek"></span><span class="count"></span></button>
+  <button class="spine nav-item" data-section="fun"><span class="sname">Fun</span><span class="peek"></span><span class="count"></span></button>
+  <button class="spine nav-item" data-section="others"><span class="sname">Others</span><span class="peek"></span><span class="count"></span></button>
+  <button class="spine nav-item nav-done" data-section="done"><span class="sname">Done</span></button>
 </nav>
 
 <main class="main">
   <div class="col">
     <header class="top">
       <div class="title-row">
-        <h1 id="title">Today</h1>
+        <h1 id="title" tabindex="-1">Today</h1>
         <p id="dateLine" class="date-line" hidden></p>
         <div id="progress" class="progress list-only" hidden>
-          <svg class="pring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" data-art><circle cx="10" cy="10" r="7"/><circle id="progressFill" cx="10" cy="10" r="7" pathLength="1"/></svg>
           <span id="progressText"></span><span id="progressXp" class="sr-only"></span>
         </div>
         <!-- Music (app.js, Music): the sheet with the playlists for each level; green when the level on has one. -->
         <button id="musicBtn" class="icon-btn music-btn list-only" aria-label="Music"><svg class="ic" width="24" height="24" aria-hidden="true"><use href="#i-music"/></svg></button>
         <button id="historyBtn" class="icon-btn phone-only list-only" aria-label="Done history"><svg class="ic" width="24" height="24" aria-hidden="true"><use href="#i-clock"/></svg></button>
+        <button id="fab" class="icon-btn add-btn phone-only list-only" aria-label="Add a task"><svg class="ic ic-2" width="24" height="24" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <button id="addDesk" class="icon-btn add-btn desk-only list-only" aria-label="Add a task" title="Add a task (N)"><svg class="ic ic-2" width="24" height="24" aria-hidden="true"><use href="#i-plus"/></svg></button>
         <button id="closeDone" class="text-btn phone-only done-only">Close</button>
       </div>
       <!-- The Energy dial (app.js, Energy): the hub holds the level for every app. Today only. -->
@@ -183,17 +181,18 @@
       <button id="installClose" class="icon-btn install-close" aria-label="Dismiss"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
 
-    <p class="kbd-hint desk-only list-only"><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> sections</span> <span><kbd>4</kbd> lanes</span> <span><kbd>Space</kbd> done</span> <span><kbd>Enter</kbd> edit</span> <span><kbd>M</kbd> move</span> <span><kbd>Ctrl Z</kbd> undo</span></p>
+    <p class="kbd-hint desk-only list-only"><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> lists</span> <span><kbd>4</kbd> Build</span> <span><kbd>Space</kbd> done</span> <span><kbd>Enter</kbd> edit</span> <span><kbd>M</kbd> move</span> <span><kbd>Ctrl Z</kbd> undo</span></p>
   </div>
 </main>
 
-<nav id="switcher" class="tabs phone-only list-only" aria-label="Sections">
-  <button data-section="today"><i class="tab-dot" aria-hidden="true"></i>Today</button>
-  <button data-section="soon"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-calendar"/></svg><span>Soon<span class="scount sr-only"></span></span></button>
-  <button data-section="someday"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-moon"/></svg><span>Someday<span class="scount sr-only"></span></span></button>
-  <button data-section="lanes"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-list"/></svg><span>Lanes<span class="scount sr-only"></span></span></button>
+<nav id="switcher" class="phone-only list-only" aria-label="Lists">
+  <button class="spine" data-section="today"><span class="sname">Today</span><span class="peek"></span><span class="scount"></span></button>
+  <button class="spine" data-section="soon"><span class="sname">Soon</span><span class="peek"></span><span class="scount"></span></button>
+  <button class="spine" data-section="someday"><span class="sname">Someday</span><span class="peek"></span><span class="scount"></span></button>
+  <button class="spine" data-section="build"><span class="sname">Build</span><span class="peek"></span><span class="scount"></span></button>
+  <button class="spine" data-section="fun"><span class="sname">Fun</span><span class="peek"></span><span class="scount"></span></button>
+  <button class="spine" data-section="others"><span class="sname">Others</span><span class="peek"></span><span class="scount"></span></button>
 </nav>
-<button id="fab" class="fab phone-only list-only" aria-label="Add a task"><svg class="ic ic-2" width="24" height="24" aria-hidden="true"><use href="#i-plus"/></svg></button>
 
 <div id="toast" class="toast" hidden>
   <span id="toastText"></span>

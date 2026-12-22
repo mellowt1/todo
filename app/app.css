@@ -1,74 +1,79 @@
-/* Hallmark · redesign: full · scope: app · shape: app screen · theme: custom "Line" · genre: modern-minimal
- * brand kept: the kit icons, the Hiscores skill icons · signature: the state ring (open, today, late, waiting for weeks, done)
- * dropped #confirm, #confirmText, #confirmCancel, #confirmDelete, #editSave · the owner's brief: a delete runs at once and is undone from the toast, the text saves as it is typed
+/* Hallmark · redesign: full · scope: app · shape: app screen · theme: custom "Spines" · genre: modern-minimal
+ * brand kept: the kit icons, the Hiscores skill icons · signature: every list on the screen, one open, the others closed to spines
+ * dropped #confirm, #confirmText, #confirmCancel, #confirmDelete, #editSave, #progressFill · the owner's brief: a delete runs at once and is undone from the toast, the text saves as it is typed
  * waive 24b · the rows, rings and hit areas keep the optical offsets of the shared kit */
-/* To-do as a dense, quiet list (2026-12-22, design D "Line"). Ink on near-black or near-white; colour only
-   says how a task stands. Every size is rem: text follows the phone. */
-/* Hanken Grotesk (OFL, fonts/hanken-OFL.txt), latin, one variable file served with the app so it works offline. */
+/* To-do as spines (2026-12-22, design F). Sea-grey paper and dark ink, one shade deeper per closed list;
+   rust says late. Every size is rem: text follows the phone. */
+/* Familjen Grotesk (OFL, fonts/familjen-OFL.txt), latin, one variable file served with the app so it works offline. */
 @font-face {
-  font-family: 'Hanken Grotesk'; font-style: normal; font-weight: 100 900; font-display: swap;
-  src: url(fonts/hanken.woff2) format('woff2');
+  font-family: 'Familjen Grotesk'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url(fonts/familjen.woff2) format('woff2');
 }
 :root {
-  /* line: the hairline between rows; border: the edge of a control; faint: counts and quiet icons.
-     Colour means one thing: red is late, amber is today, green is done. */
-  --background: #FCFCFD;
-  --foreground: #18191C;
-  --card: #FFFFFF;
-  --popover: #FFFFFF;
-  --primary: #18191C;
-  --primary-foreground: #FCFCFD;
-  --primary-text: #18191C;
-  --primary-soft: #EDEEF1;
-  --primary-wash: #F4F5F7;
-  --muted: #F4F5F7;
-  --muted-foreground: #5C606A;
-  --faint: #696D77;
-  --accent: #EDEEF1;
-  --line: #EBECEF;
-  --border: #D9DBE0;
-  --input: #8B8F99;
-  --ring: #18191C;
+  /* line: a hairline; border: the edge of a control; faint: counts and quiet icons; s0 to s6: the open
+     list, then each spine further from it. Colour means one thing: rust is late, ochre is today. */
+  --background: #DCE4E3;
+  --foreground: #13282C;
+  --card: #CEDAD9;
+  --popover: #E9EFEE;
+  --primary: #13282C;
+  --primary-foreground: #DCE4E3;
+  --primary-text: #13282C;
+  --primary-soft: #CEDAD9;
+  --primary-wash: #CEDAD9;
+  --muted: #DAE3E2;
+  --muted-foreground: #2F4549;
+  --faint: #46595D;
+  --accent: #CEDAD9;
+  --line: #C3CFCE;
+  --border: #9FB1B0;
+  --input: #5E7478;
+  --ring: #13282C;
   --control: transparent;
-  --tab: #FFFFFF;
-  --knob: #FFFFFF;
-  --sidebar: #FCFCFD;
-  --sidebar-accent: #EDEEF1;
-  --destructive: #C9302C;
-  --done: #1F7F5C;
-  --done-text: #1F7F5C;
-  --done-soft: #E0EFE9;
-  --on-done: #FCFCFD;
-  --due: #C9302C;
-  --due-text: #C9302C;
-  --due-soft: #FAEAE9;
-  --due-fill: #C9302C;
-  --due-foreground: #FCFCFD;
-  --now: #8F5F00;
-  --wash-wired: #F6ECD8;
-  --wash-normal: #E8EAEF;
-  --wash-drained: #E0EFE9;
-  --amber-bg: #F8EFDD;
-  --amber-ink: #8F5F00;
-  --late-bg: #FAEAE9;
-  --have: #1F7F5C;
-  --partly: #8F5F00;
-  --missing: #C9302C;
-  --toast: #18191C;
-  --toast-text: #ECEDF0;
-  --toast-accent: #FFFFFF;
-  --scrim: rgb(24 25 28 / .32);
-  --shade: rgb(0 0 0 / .2);
+  --tab: #F6F9F8;
+  --knob: #E9EFEE;
+  --destructive: #A8371F;
+  --done: #17614B;
+  --done-text: #17614B;
+  --done-soft: #C6DDD3;
+  --on-done: #DCE4E3;
+  --due: #A8371F;
+  --due-text: #A8371F;
+  --due-soft: #EAD6CF;
+  --due-fill: #A8371F;
+  --due-foreground: #DCE4E3;
+  --now: #754A00;
+  --wash-wired: #E9DFC4;
+  --wash-normal: #C9D6DA;
+  --wash-drained: #C6DDD3;
+  --amber-bg: #E9DFC4;
+  --amber-ink: #754A00;
+  --late-bg: #EAD6CF;
+  --have: #17614B;
+  --partly: #754A00;
+  --missing: #A8371F;
+  --toast: #13282C;
+  --toast-text: #E6EDEC;
+  --toast-accent: #E6EDEC;
+  --scrim: rgb(19 40 44 / .36);
+  --shade: rgb(4 12 14 / .2);
   --shadow-xs: none;
-  --shadow-sm: 0 1px 2px rgb(24 25 28 / .08);
-  --shadow: 0 12px 32px rgb(24 25 28 / .12);
+  --shadow-sm: none;
+  --shadow: 0 10px 28px rgb(19 40 44 / .18);
+  --s0: #DCE4E3;
+  --s1: #CEDAD9;
+  --s2: #C0CFCE;
+  --s3: #B2C4C3;
+  --s4: #A6BABA;
+  --s5: #9BB1B1;
+  --s6: #91A8A8;
 
   --top: max(16px, calc(env(safe-area-inset-top) + 8px));
   --bottom: max(12px, env(safe-area-inset-bottom));
   /* Side gutters clear the notch and the rounded corners in landscape. */
   --gut-l: max(20px, env(safe-area-inset-left));
   --gut-r: max(20px, env(safe-area-inset-right));
-  --font: 'Hanken Grotesk', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font: 'Familjen Grotesk', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   /* The shared kit: one curve, four timings, one tap size, one row height. app.js reads the timings
      into M. Nothing overshoots, nothing loops. */
   --ease: cubic-bezier(.32, .72, 0, 1);     /* the only curve */
@@ -77,10 +82,10 @@
   --t-exit: 200ms;     /* leaving is quicker */
   --t-move: 300ms;     /* rows, the tab */
   --t-sheet: 450ms;    /* big surfaces glide */
-  --radius-sm: 6px;
-  --radius-md: 9px;
-  --radius-lg: 12px;
-  --radius-xl: 18px;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
   --radius-full: 999px;
   --tap: 44px;         /* every tap */
   --row: 50px;         /* the main button */
@@ -90,11 +95,11 @@
   --dur-exit: var(--t-exit);
   --dist: 1;           /* 0 under reduced motion: slides become fades */
   /* rem, so all of it grows with the phone's text size. 1rem is 17px at the default. */
-  --fs-title: 1.294rem;
+  --fs-title: 1.47rem;
   --fs-xl: 1.47rem;
   --fs-lg: 1.176rem;
   --fs-body: 1rem;
-  --fs-name: .9412rem;
+  --fs-name: 1rem;
   --fs-sm: .882rem;
   --fs-meta: .8236rem;
   --fs-xs: .765rem;
@@ -102,56 +107,61 @@
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0D0E10;
-    --foreground: #ECEDF0;
-    --card: #131417;
-    --popover: #1C1E23;
-    --primary: #ECEDF0;
-    --primary-foreground: #0D0E10;
-    --primary-text: #ECEDF0;
-    --primary-soft: #2A2D34;
-    --primary-wash: #17181C;
-    --muted: #17181C;
-    --muted-foreground: #A2A5AE;
-    --faint: #858993;
-    --accent: #1C1E23;
-    --line: #212329;
-    --border: #2C2F36;
-    --input: #6B6F7A;
-    --ring: #ECEDF0;
+    --background: #0E1B1E;
+    --foreground: #E0EAE8;
+    --card: #142428;
+    --popover: #1A2D31;
+    --primary: #E0EAE8;
+    --primary-foreground: #0E1B1E;
+    --primary-text: #E0EAE8;
+    --primary-soft: #284145;
+    --primary-wash: #142428;
+    --muted: #12242A;
+    --muted-foreground: #A3B5B4;
+    --faint: #8EA2A2;
+    --accent: #142428;
+    --line: #22373B;
+    --border: #3A5257;
+    --input: #6F8789;
+    --ring: #E0EAE8;
     --control: transparent;
-    --tab: #2C2F36;
-    --knob: #131417;
-    --sidebar: #0D0E10;
-    --sidebar-accent: #1C1E23;
-    --destructive: #FF7369;
-    --done: #57B894;
-    --done-text: #57B894;
-    --done-soft: #1A2A25;
-    --on-done: #0D0E10;
-    --due: #FF7369;
-    --due-text: #FF7369;
-    --due-soft: #2E1C1C;
-    --due-fill: #FF7369;
-    --due-foreground: #0D0E10;
-    --now: #E9B44C;
-    --wash-wired: #332A18;
-    --wash-normal: #24272F;
-    --wash-drained: #1A2A25;
-    --amber-bg: #2C2516;
-    --amber-ink: #E9B44C;
-    --late-bg: #2E1C1C;
-    --have: #57B894;
-    --partly: #E9B44C;
-    --missing: #FF7369;
-    --toast: #2A2D34;
-    --toast-text: #ECEDF0;
-    --toast-accent: #FFFFFF;
-    --scrim: rgb(0 0 0 / .62);
-    --shade: rgb(0 0 0 / .2);
+    --tab: #284145;
+    --knob: #1A2D31;
+    --destructive: #FF8E73;
+    --done: #7CCBAA;
+    --done-text: #7CCBAA;
+    --done-soft: #17342F;
+    --on-done: #0E1B1E;
+    --due: #FF8E73;
+    --due-text: #FF8E73;
+    --due-soft: #3A2A27;
+    --due-fill: #FF8E73;
+    --due-foreground: #0E1B1E;
+    --now: #EDBE6A;
+    --wash-wired: #3A3524;
+    --wash-normal: #24383D;
+    --wash-drained: #17342F;
+    --amber-bg: #3A3524;
+    --amber-ink: #EDBE6A;
+    --late-bg: #3A2A27;
+    --have: #7CCBAA;
+    --partly: #EDBE6A;
+    --missing: #FF8E73;
+    --toast: #E0EAE8;
+    --toast-text: #13282C;
+    --toast-accent: #13282C;
+    --scrim: rgb(4 12 14 / .66);
+    --shade: rgb(4 12 14 / .2);
     --shadow-xs: none;
     --shadow-sm: none;
-    --shadow: 0 12px 32px rgb(0 0 0 / .5);
+    --shadow: 0 10px 28px rgb(2 8 9 / .5);
+    --s0: #0E1B1E;
+    --s1: #142428;
+    --s2: #1A2D31;
+    --s3: #21373B;
+    --s4: #284145;
+    --s5: #2F4B4F;
+    --s6: #36555A;
   }
 }
 
@@ -186,29 +196,24 @@ kbd { display: inline-block; min-width: 1.6em; padding: 0 .4em; border-radius: 4
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-md); }
 
 /* Which bits show where. */
-.desk-only, .sidebar { display: none; }
+@media (max-width: 899px) { .desk-only, .sidebar { display: none !important; } }
 body.view-done .list-only, body.view-list .done-only { display: none !important; }
 
 /* ---------- Header ---------- */
-.top { padding: var(--top) 8px 6px var(--gut-l); display: flex; flex-direction: column; }
+.top { position: sticky; top: var(--stack-top); z-index: 4; padding: var(--head-top) 8px 6px var(--gut-l); display: flex; flex-direction: column; background: var(--background); }
 .title-row { display: flex; align-items: center; min-height: 44px; }
-h1 { margin: 0; font-size: var(--fs-title); font-weight: 650; letter-spacing: -0.018em; line-height: 1.27; white-space: nowrap; }
-.date-line { flex: 0 1 auto; min-width: 0; margin: 0 8px 0 10px; padding-top: .18em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+h1 { margin: 0; font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.018em; line-height: 1.27; white-space: nowrap; }
+.date-line { flex: 1; min-width: 0; margin: 0 8px 0 12px; padding-top: .3em; box-sizing: content-box; line-height: 1.4; height: 1.4em; overflow: hidden; /* no room: the month drops off whole */ font-size: var(--fs-sm); color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
 .icon-btn { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--muted-foreground); }
 .title-row .icon-btn .ic { width: 20px; height: 20px; }
-.title-row .icon-btn + .icon-btn { margin-left: -4px; }
 .title-row > .text-btn { margin: 0 12px 0 auto; }
 .text-btn { height: 44px; padding: 0 4px; color: var(--primary-text); font-size: var(--fs-body); font-weight: 600; }
-/* How far the day is: a ring and "2 of 8" (app.js renderProgress). */
-.progress { flex-shrink: 0; margin-left: auto; margin-right: 6px; display: flex; align-items: center; gap: 8px; color: var(--muted-foreground); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; white-space: nowrap; }
-.pring { flex-shrink: 0; fill: none; stroke: var(--border); stroke-width: 2.5; transform: rotate(-90deg); }
-#progressFill { stroke: var(--done); stroke-dasharray: 1; stroke-dashoffset: 1; }
-body.ready #progressFill { transition: stroke-dashoffset var(--t-move) var(--ease); }
+/* How far the day is: "2 of 8" (app.js renderProgress). */
+.progress { flex-shrink: 0; margin: 0 6px 0 auto; padding-top: .2em; color: var(--muted-foreground); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.title-row .add-btn { color: var(--foreground); }
+.title-row .add-btn .ic { width: 24px; height: 24px; }
 .progress[hidden] + .icon-btn { margin-left: auto; }
 .top > :not(.title-row) { margin-right: calc(var(--gut-r) - 8px); }
-/* Today, drawn: the ring with its dot (the tabs, the sidebar, the list choice in New task). */
-.tab-dot { flex-shrink: 0; display: block; width: 18px; height: 18px; border: 1.75px solid currentColor; border-radius: var(--radius-full); position: relative; }
-.tab-dot::after { content: ""; position: absolute; inset: 0; margin: auto; width: 5px; height: 5px; border-radius: var(--radius-full); background: currentColor; }
 /* Press (the kit): every tap answers with scale .97 on --t-press (a touchstart listener in app.js
    lets WebKit apply :active on touch). It rides on the scale property, so it never fights a transform
    that a swipe, a drag or a centring puts on the same element. A rule that sets its own transition
@@ -238,17 +243,15 @@ body.ready #progressFill { transition: stroke-dashoffset var(--t-move) var(--eas
 .row { position: relative; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 /* A group's name on a tinted band, its count beside it. */
 .sublabel, .dhead {
-  list-style: none; display: flex; align-items: center; gap: 8px; min-height: 2rem; padding: 4px var(--gut-r) 4px var(--gut-l);
-  background: var(--muted); font-size: var(--fs-meta); font-weight: 600; color: var(--muted-foreground);
+  list-style: none; display: flex; align-items: center; gap: 8px; min-height: 2.4rem; padding: 14px var(--gut-r) 2px var(--gut-l);
+  font-size: var(--fs-sm); font-weight: 500; color: var(--muted-foreground);
 }
 .sublabel > span:not([class]) { font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
-/* Full hairlines, drawn over the row so they stay while it swipes. */
-.row::before { content: ""; position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; border-top: 1px solid var(--line); pointer-events: none; }
 .row-inner {
-  position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 12px;
-  min-height: 48px; padding: 0 var(--gut-r) 0 var(--gut-l); background: var(--page); touch-action: pan-y;
+  position: relative; z-index: 1; display: flex; align-items: flex-start; gap: 14px;
+  min-height: 46px; padding: 0 var(--gut-r) 0 var(--gut-l); background: var(--page); touch-action: pan-y;
 }
-:root { --page: var(--background); --row-y: 13px; --lh: 1.294rem; }
+:root { --page: var(--background); --row-y: 12px; --lh: 1.294rem; }
 /* The cell highlight: on after a still press, and on while the move menu is open. */
 .row.pressing .row-inner, .row.menu-open .row-inner, .row.sel .row-inner { background: var(--accent); }
 @media (hover: none) {
@@ -292,28 +295,24 @@ body.ready #progressFill { transition: stroke-dashoffset var(--t-move) var(--eas
 }
 .row .link .ic { width: 16px; height: 16px; }
 .row .link:active { color: var(--foreground); }
-/* The ring says how the task stands: open, today (half), late (dot), waiting for weeks (dashed), done. */
-:root { --box: 1.176rem; --rim: max(1.75px, .103rem); }
+/* A dash before each name: rust when it is late, ochre today, broken when it has waited for weeks. */
+:root { --box: 1.18rem; }
 .circle {
-  flex-shrink: 0; width: var(--box); height: var(--box); margin-top: calc(var(--row-y) + (var(--lh) - var(--box)) / 2); border-radius: var(--radius-full);
-  display: flex; align-items: center; justify-content: center; color: var(--on-done); position: relative;
+  flex-shrink: 0; width: var(--box); height: var(--lh); margin-top: var(--row-y); border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center; color: var(--foreground); position: relative;
 }
-.circle::before { content: ""; position: absolute; inset: -13px; } /* over 44px to tap */
-.circle::after, .circle-static {
-  content: ""; border: var(--rim) solid var(--input); border-radius: var(--radius-full); padding: calc(var(--box) * .1); background: none content-box;
-  transition: background-color var(--t-press) var(--ease), border-color var(--t-press) var(--ease);
-}
-.circle::after { position: absolute; inset: 0; }
-.row:is(.is-late, .is-now) .circle::after { padding: calc(var(--box) * .16); }
-.row.is-late .circle::after { border-color: var(--due); background-color: var(--due); }
-.row.is-now .circle::after { border-color: var(--now); background-image: linear-gradient(90deg, transparent 50%, var(--now) 50%); }
-.row.is-old .circle::after { border-color: var(--muted-foreground); mask: repeating-conic-gradient(var(--foreground) 0 26deg, transparent 26deg 45deg); }
-.circle-static { flex-shrink: 0; width: var(--box); height: var(--box); }
-/* The tick (the kit): the ring fills green in 120ms while the check draws in 180ms, the text greys, the
-   row holds a beat (app.js HOLD), then the list closes the gap. A swipe that arms it draws it the same way. */
+.circle::before { content: ""; position: absolute; inset: -11px -13px -11px -20px; } /* over 44px to tap */
+.circle::after, .circle-static::after { content: ""; position: absolute; left: 0; right: 0; top: calc(50% - 1.2px); height: 2.4px; border-radius: 2px; background: currentColor; transform-origin: left; transition: transform var(--t-press) var(--ease), opacity var(--t-press) var(--ease); }
+.row.is-late .circle { color: var(--due); }
+.row.is-now .circle { color: var(--now); }
+.row.is-old .circle::after { background: linear-gradient(90deg, currentColor 42%, transparent 42% 58%, currentColor 58%); }
+.circle-static { position: relative; flex-shrink: 0; width: var(--box); height: var(--box); color: var(--faint); }
+/* The tick (the kit): the dash draws in and the check draws out in 180ms, the text greys, the row holds
+   a beat (app.js HOLD), then the list closes the gap. A swipe that arms it draws it the same way. */
 .row.ticked .text { color: var(--faint); }
-.circle .ic { position: relative; z-index: 1; width: 78%; height: 78%; stroke-width: 2.6; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset 180ms var(--ease-out); }
-.row .circle.checked::after { border-color: var(--done); background: var(--done); mask: none; }
+.circle .ic { position: relative; z-index: 1; width: 100%; height: 100%; stroke-width: 2.4; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset 180ms var(--ease-out); }
+.row .circle.checked { color: var(--done); }
+.row .circle.checked::after { transform: scaleX(.2); opacity: 0; }
 .circle.checked .ic { stroke-dashoffset: 0; }
 /* On the phone the move button is there for VoiceOver only; a finger swipes left instead. */
 @media (max-width: 899px) {
@@ -324,8 +323,8 @@ body.ready #progressFill { transition: stroke-dashoffset var(--t-move) var(--eas
 .dt-head { width: 100%; text-align: left; }
 .dt-head:active { scale: none; }
 .dt-xp { margin-left: auto; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
-.dt-row { position: relative; display: flex; align-items: flex-start; min-height: 48px; padding-right: var(--gut-r); border-bottom: 1px solid var(--line); color: var(--faint); }
-.dt-check { flex-shrink: 0; display: flex; align-items: flex-start; align-self: stretch; padding: calc(var(--row-y) + (var(--lh) - var(--box)) / 2) 12px 0 var(--gut-l); }
+.dt-row { position: relative; display: flex; align-items: flex-start; min-height: 46px; padding-right: var(--gut-r); color: var(--faint); }
+.dt-check { flex-shrink: 0; display: flex; align-items: flex-start; align-self: stretch; padding: calc(var(--row-y) + (var(--lh) - var(--box)) / 2) 14px 0 var(--gut-l); }
 .dt-name { flex: 1; min-width: 0; padding: var(--row-y) 12px var(--row-y) 0; font-size: var(--fs-name); font-weight: 500; line-height: var(--lh); overflow-wrap: anywhere; text-decoration: line-through; text-decoration-thickness: 1px; }
 .dt-time { padding: var(--row-y) 0; font-size: var(--fs-meta); line-height: var(--lh); font-variant-numeric: tabular-nums; }
 /* The room under everything for the tab bar and the toast. */
@@ -368,14 +367,12 @@ body.ready #progressFill { transition: stroke-dashoffset var(--t-move) var(--eas
 /* ---------- Done history ---------- */
 /* The day's XP (app.js doneRows), outside the text so the header still reads as its label. */
 .dhead[data-xp]::after { content: attr(data-xp); margin-left: auto; font-weight: 400; color: var(--faint); font-variant-numeric: tabular-nums; }
-.drow { position: relative; border-bottom: 1px solid var(--line); cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 48px; }
-.dbtn { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 48px; padding: var(--row-y) var(--gut-r) var(--row-y) var(--gut-l); text-align: left; }
+.drow { position: relative; cursor: pointer; content-visibility: auto; contain-intrinsic-size: auto 48px; }
+.dbtn { display: flex; align-items: flex-start; gap: 14px; width: 100%; min-height: 46px; padding: var(--row-y) var(--gut-r) var(--row-y) var(--gut-l); text-align: left; }
 .dbtn:active { scale: none; }
 .dcheck {
-  flex-shrink: 0; width: var(--box); height: var(--box); margin-top: calc((var(--lh) - var(--box)) / 2); border-radius: var(--radius-full); background: var(--done); border: var(--rim) solid var(--done);
-  color: var(--on-done); display: flex; align-items: center; justify-content: center;
-  transition: background-color var(--t-press) var(--ease), border-color var(--t-press) var(--ease);
-}
+  flex-shrink: 0; width: var(--box); height: var(--box); margin-top: calc((var(--lh) - var(--box)) / 2); color: var(--done); display: flex; align-items: center; justify-content: center;
+  }
 .dt-check .dcheck { margin: 0; }
 .dcheck .ic { width: 100%; height: 100%; stroke-width: 2.6; }
 .dcheck .ic { transition: opacity var(--t-press) var(--ease); }
@@ -387,7 +384,6 @@ body.ready #progressFill { transition: stroke-dashoffset var(--t-move) var(--eas
 .dtext .tname { flex: 1; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dtext .tdue { display: none; } /* when it was due is over; when it was done is on the right */
 /* Reopen: the tick drains to an empty ring and the text comes back, then the row closes. */
-.drow.reopening .dcheck { background: transparent; border-color: var(--input); }
 .drow.reopening .dcheck .ic { opacity: 0; }
 .drow.collapsing, .dhead.collapsing { overflow: hidden; }
 .dtime { line-height: var(--lh); font-variant-numeric: tabular-nums; }
@@ -432,29 +428,35 @@ body.view-done .list { padding-bottom: calc(var(--bottom) + 72px); }
 body.ready .seg::before { transition: transform var(--t-move) var(--ease); }
 body.ready .seg button { transition: var(--press), color var(--t-move) var(--ease); }
 body.ready .seg.instant::before, body.ready .seg.instant button { transition: none; }
-/* The tab bar: four lists with Add in the middle, in reach of the thumb. Labels stop growing at 14px, as
-   the iPhone's own tab bar does. Someday leaves when it is empty (app.js OFF). */
-:root { --tabs-h: 56px; --dock: calc(var(--tabs-h) + max(6px, env(safe-area-inset-bottom) - 4px)); }
-#switcher {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; height: var(--dock); padding: 5px max(8px, env(safe-area-inset-right)) 0 max(8px, env(safe-area-inset-left));
-  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: start; background: var(--card); border-top: 1px solid var(--line);
+/* The closed lists (app.js, Spines). --k counts from the edge the spine stands at. */
+:root {
+  --spine: clamp(44px, 2.95rem, 62px); --safe-t: env(safe-area-inset-top, 0px); --safe-b: max(8px, calc(env(safe-area-inset-bottom, 0px) - 6px)); --before: 0; --after: 0;
+  --stack-top: 0px; --head-top: var(--top); --dock: calc(var(--after) * var(--spine) + var(--safe-b));
 }
-#switcher button { height: 48px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: var(--radius-md); font-size: min(.706rem, 14px); line-height: 1.2; font-weight: 500; color: var(--faint); white-space: nowrap; }
-#switcher button:nth-child(3) { grid-column-start: 4; }
-#switcher button[aria-current="page"] { color: var(--foreground); font-weight: 600; }
-#switcher .ic { width: 22px; height: 22px; }
-#switcher .tab-dot { margin: 2px; }
-.fab {
-  position: fixed; left: 0; right: 0; margin: 0 auto; bottom: calc(var(--dock) - 52px); z-index: 11; width: 52px; height: 44px;
-  display: flex; align-items: center; justify-content: center; border-radius: var(--radius-lg); background: var(--primary); color: var(--primary-foreground);
-}
-[data-gone~="someday"] #switcher button:nth-child(4) { grid-column: 4 / span 2; } /* Add stays in the middle */
-/* Done opening: the add button and the switcher stay shown while they fade out (app.js). */
+.spine { position: fixed; z-index: 10; background: var(--shade); color: var(--foreground); }
+.spine.open { display: none; }
+.spine:active { scale: none; }
+.spine:focus-visible { outline-offset: -4px; }
+.sname { font-weight: 600; }
+.peek { color: var(--muted-foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.scount, .count) { font-variant-numeric: tabular-nums; }
 @media (max-width: 899px) {
-  body.view-done :is(#fab, #switcher).layer-out { pointer-events: none; }
-  body.view-done #fab.layer-out { display: flex !important; }
-  body.view-done #switcher.layer-out { display: grid !important; }
+  body.view-list.has-before { --stack-top: calc(var(--safe-t) + var(--before) * var(--spine)); --head-top: 4px; }
+  body.view-list { padding-top: var(--stack-top); }
+  body.view-done { --dock: 0px; }
+  #switcher .spine { left: 0; right: 0; bottom: calc(var(--safe-b) + var(--k) * var(--spine)); height: var(--spine); padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 14px; text-align: left; font-size: var(--fs-name); }
+  #switcher .spine.open { display: none; }
+  #switcher .spine.edge:not(.above) { bottom: 0; height: calc(var(--spine) + var(--safe-b)); padding-bottom: var(--safe-b); }
+  #switcher .spine.above { bottom: auto; top: calc(var(--safe-t) + var(--k) * var(--spine)); }
+  #switcher .spine.above.edge { top: 0; height: calc(var(--spine) + var(--safe-t)); padding-top: var(--safe-t); }
+  .spine .sname { flex: none; width: 4.6rem; }
+  .spine .peek { flex: 1; min-width: 0; font-size: var(--fs-sm); }
+  .spine .scount { font-size: var(--fs-sm); }
 }
+@media (max-width: 899px) and (max-height: 560px) { :root { --spine: 40px; } .peek { font-size: var(--fs-meta); } }
+@media (max-width: 379px) { .date-line { display: none; } .progress { margin-left: 12px; margin-right: auto; } }
+/* Done opening: the spines stay shown while they fade out (app.js). */
+@media (max-width: 899px) { body.view-done #switcher.layer-out { display: block !important; pointer-events: none; } }
 /* Done closing: a still copy of it sinks away over the list. */
 .col-ghost { position: fixed; z-index: 5; margin: 0; overflow: hidden; background: var(--background); pointer-events: none; }
 .toast {
@@ -507,14 +509,12 @@ body.view-done .toast { bottom: var(--bottom); right: var(--gut-r); } /* no add 
 /* Settings under the line: list, day, repeat, then the paper-clip and Add. */
 .cap-tools { display: flex; align-items: center; gap: 8px; margin: -5px -4px; padding: 5px 4px; overflow-x: auto; scrollbar-width: none; }
 .cap-tools::-webkit-scrollbar { display: none; }
-@media (max-width: 359px) { .cap-chip > :is(.ic, .tab-dot) { display: none; } }
+@media (max-width: 359px) { .cap-chip > .ic { display: none; } }
 .cap-chip, .cap-opts button {
   position: relative; flex-shrink: 0; height: 36px; padding: 0 11px; display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--border); border-radius: var(--radius-md);
   color: var(--muted-foreground); font-size: var(--fs-sm); font-weight: 500; white-space: nowrap; cursor: pointer;
 }
 .cap-chip::after, .cap-opts button::after { content: ""; position: absolute; inset: -5px -3px; } /* 44px to tap */
-.cap-chip .tab-dot { width: 15px; height: 15px; }
-.cap-chip .tab-dot::after { width: 4px; height: 4px; }
 #capPlace, .cap-chip.on, .cap-chip[aria-expanded="true"] { background: var(--primary-soft); color: var(--foreground); }
 .cap-chip:has(input:focus-visible) { outline: 2px solid var(--ring); outline-offset: 2px; }
 .cap-chip input[type="date"], .prop input[type="date"] { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; opacity: 0; font-size: 1rem; cursor: pointer; }
@@ -649,81 +649,69 @@ textarea#editText {
 
 /* ---------- Desktop ---------- */
 @media (min-width: 900px) {
-  :root { --fs-title: 1.06rem; --fs-name: .882rem; --page: var(--card); --row-y: 10px; --side: 224px; --gut-l: 20px; --gut-r: 20px; --detail: 0px; }
+  :root { --fs-title: 1.53rem; --page: var(--background); --gut-l: 28px; --gut-r: 28px; --strip: 64px; --detail: 0px; --left: calc(var(--before) * var(--strip)); --right: calc(var(--after) * var(--strip)); }
   body.has-detail { --detail: 320px; }
   .phone-only { display: none !important; }
   .desk-only { display: flex; }
-  .sidebar { display: flex; flex-direction: column; gap: 2px; position: fixed; z-index: 6; left: 0; top: 0; bottom: 0; width: var(--side); padding: 16px 12px; }
-  .add-desk { align-items: center; gap: 10px; flex-shrink: 0; height: 36px; margin-bottom: 14px; padding: 0 8px 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
-  .add-desk > span { flex: 1; text-align: left; }
-  .add-desk:hover { background: var(--accent); }
-  .nav-item { display: flex; align-items: center; gap: 10px; flex-shrink: 0; height: 34px; padding: 0 10px; border-radius: 8px; font-size: var(--fs-sm); font-weight: 500; color: var(--muted-foreground); text-align: left; transition: background-color var(--t-press) var(--ease), var(--press); }
-  .nav-item > span:not(.count) { flex: 1; }
-  .nav-item .tab-dot { width: 16px; height: 16px; margin: 0 1px; }
-  .nav-item .ic { width: 18px; height: 18px; }
-  .nav-item:hover { background: var(--accent); }
-  .nav-item[aria-current="page"] { background: var(--sidebar-accent); color: var(--foreground); }
-  .nav-item.drop { outline: 2px solid var(--ring); outline-offset: -2px; }
-  .nav-item .count { font-variant-numeric: tabular-nums; font-size: var(--fs-meta); color: var(--faint); font-weight: 400; }
-  .nav-lane { padding-left: 38px; }
-  .nav-head { padding: 14px 10px 4px; font-size: var(--fs-meta); font-weight: 500; color: var(--faint); }
-  .nav-sep { flex: 1; }
+  .sidebar { display: contents; }
+  .sidebar .spine {
+    top: 0; bottom: 0; right: calc(var(--k) * var(--strip)); width: var(--strip); padding: 28px 0; display: flex; flex-direction: column; align-items: center; gap: 16px;
+    writing-mode: vertical-rl; text-align: left; transition: background-color var(--t-move) var(--ease);
+  }
+  .sidebar .spine.open { display: none; }
+  .sidebar .spine.above { right: auto; left: calc(var(--k) * var(--strip)); }
+  .sidebar .spine { flex-direction: row; justify-content: flex-start; }
+  .sidebar .sname { font-size: 1.12rem; }
+  .sidebar .peek { flex: 1; min-height: 0; font-size: var(--fs-sm); }
+  .sidebar .count { order: -1; min-height: 1.4em; writing-mode: horizontal-tb; font-size: var(--fs-sm); }
+  .sidebar .nav-done { padding-top: calc(44px + 1.24rem); }
+  .spine:hover .sname { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 2px; }
+  .spine.drop { outline: 3px solid var(--ring); outline-offset: -6px; }
 
-  /* The list sits in a framed panel. The page itself scrolls; the frame stays put and covers what
-     slides past its edges. */
-  body::before, body::after { content: ""; position: fixed; inset: 8px 8px 8px var(--side); border-radius: var(--radius-lg); pointer-events: none; }
-  body::before { z-index: -1; background: var(--card); }
-  body::after { z-index: 5; border: 1px solid var(--line); box-shadow: 0 0 0 16px var(--background); }
-  .main { margin: 8px calc(8px + var(--detail)) 8px var(--side); min-height: calc(100vh - 16px); }
-  .col { min-height: calc(100vh - 16px); display: flex; flex-direction: column; padding-bottom: 8px; }
-  .top { position: sticky; top: 8px; z-index: 3; padding: 4px 12px 4px 20px; background: var(--card); border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-  .kbd-hint { flex-wrap: wrap; gap: 8px 16px; margin: auto 0 0; padding: 20px; font-size: var(--fs-meta); color: var(--muted-foreground); }
-  kbd { background: none; border: 1px solid var(--border); border-radius: 5px; }
+  .main { margin: 0 calc(var(--right) + var(--detail)) 0 var(--left); min-height: 100vh; }
+  .col { max-width: 880px; min-height: 100vh; display: flex; flex-direction: column; }
+  .top { padding: 18px 16px 8px 28px; }
+  .kbd-hint { flex-wrap: wrap; gap: 8px 16px; margin: auto 0 0; padding: 28px; font-size: var(--fs-meta); color: var(--muted-foreground); }
+  kbd { background: none; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 
   body.view-done .list { padding: 0 0 48px; }
-  .row-inner { min-height: 42px; }
-  .dt-row, .dbtn { min-height: 42px; }
   .row .text { cursor: pointer; }
-  .row .link { width: 32px; height: 32px; margin: 5px -8px 0 -4px; }
-  .row .link:hover { color: var(--foreground); background: var(--border); }
-  .wsnooze { height: 28px; }
-  .row:hover .row-inner, .drow:hover, .dt-row:hover { background: var(--muted); }
-  .row:is(:focus-visible, .sel) .row-inner { background: var(--accent); }
-  .row:hover .circle:not(.checked)::after { border-color: var(--foreground); }
-  .row.is-late:hover .circle:not(.checked)::after { border-color: var(--due); }
-  .row.is-now:hover .circle:not(.checked)::after { border-color: var(--now); }
+  .row .link { margin-right: -14px; }
+  .row .link:hover { color: var(--foreground); }
+  .row:hover .row-inner, .drow:hover, .dt-row:hover, .row:is(:focus-visible, .sel) .row-inner { background: var(--accent); }
+  .row:hover .circle:not(.checked)::after { transform: scaleX(1.15); }
   .row:focus-visible { outline: none; }
-  .row:focus-visible::after { content: ""; position: absolute; z-index: 3; inset: 0 0 1px; border: 2px solid var(--ring); border-radius: 4px; pointer-events: none; }
+  .row:focus-visible::after { content: ""; position: absolute; z-index: 3; inset: 0; border: 2px solid var(--ring); border-radius: var(--radius-sm); pointer-events: none; }
   /* Move takes no room until the row is pointed at. */
-  .move-btn { display: flex; position: absolute; z-index: 1; right: 12px; top: 5px; opacity: 0; width: 32px; height: 32px; align-items: center; justify-content: center; color: var(--muted-foreground); background: var(--accent); border-radius: var(--radius-sm); }
+  .move-btn { display: flex; position: absolute; z-index: 1; right: 18px; top: 7px; opacity: 0; width: 32px; height: 32px; align-items: center; justify-content: center; color: var(--muted-foreground); background: var(--accent); }
   .move-btn:focus-visible, .row:hover .move-btn, .row.menu-open .move-btn { opacity: 1; }
-  .row:hover:not(.chase) .row-inner:has(.tmeta, .link) { padding-right: 52px; }
+  .row:hover:not(.chase) .row-inner:has(.tmeta, .link) { padding-right: 60px; }
   .row-inner, .drow { transition: background-color var(--t-press) var(--ease); }
-  .row:hover .row-inner, .nav-item:hover, .drow:hover { transition-duration: 0ms; }
+  .row:hover .row-inner, .drow:hover { transition-duration: 0ms; }
   .inline-slot { display: grid; grid-template-rows: 1fr; }
   .inline-clip { min-height: 0; overflow: hidden; }
-  .inline-add { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px 0 20px; background: var(--accent); border-bottom: 1px solid var(--line); }
+  .inline-add { display: flex; align-items: center; gap: 14px; min-height: 46px; padding: 0 28px; background: var(--accent); }
   .inline-add input { height: 46px; font-weight: 500; }
   .empty { margin-top: 120px; }
   .install { display: none !important; }
 
-  .toast, body.view-done .toast { left: calc(var(--side) + (100vw - var(--side) - var(--detail)) / 2); right: auto; bottom: 24px; transform: translateX(-50%); width: 360px; }
+  .toast, body.view-done .toast { left: calc(var(--left) + (100vw - var(--left) - var(--right) - var(--detail)) / 2); right: auto; bottom: 24px; transform: translateX(-50%); width: 360px; }
 
   /* The centring transform puts the centre on the top left corner of the box, so the scale grows from there. */
   .sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: 440px; max-height: 88vh; transform: translate(-50%, -50%); border: 1px solid var(--border); border-radius: var(--radius-xl); box-shadow: var(--shadow); padding: 12px 20px 20px; animation: sheet-pop var(--t-sheet) var(--ease); translate: none; transform-origin: 0 0; }
   .grabber { display: none; }
 
   /* The open task, docked at the right of the panel; the list stays in use beside it. */
-  #edit { inset: 8px 8px 8px auto; width: 320px; z-index: 4; }
+  #edit { inset: 0 var(--right) 0 auto; width: 320px; z-index: 4; }
   #edit .scrim { display: none; }
-  #edit .edit-sheet { inset: 0; width: 100%; max-height: none; transform: none; border: 0; border-left: 1px solid var(--line); border-radius: 0; box-shadow: none; background: var(--card); padding: 4px 20px 20px; animation: fade-in var(--t-move) var(--ease); }
+  #edit .edit-sheet { inset: 0; width: 100%; max-height: none; transform: none; border: 0; border-radius: 0; box-shadow: none; background: var(--popover); padding: 18px 24px 24px; --gut-l: 24px; --gut-r: 24px; animation: fade-in var(--t-move) var(--ease); }
   .edit-sheet .sheet-head { justify-content: flex-start; flex-direction: row-reverse; margin-right: -10px; }
   .edit-back { order: -1; width: 44px; margin: 0; padding: 0; justify-content: center; }
   .edit-back > :not(.x) { display: none; }
   .edit-back .x { display: block; }
   textarea#editText { font-size: 1.12rem; line-height: 1.32; letter-spacing: -0.014em; }
   .chip, .prop { min-height: 36px; }
-  .chip:hover, .prop:hover { background: var(--muted); }
+  .chip:hover, .prop:hover { background: var(--accent); }
   .chip-opts { flex-wrap: wrap; }
   .chip-opts .seg { flex-wrap: wrap; flex-shrink: 1; }
   .edit-foot .sheet-primary { height: 40px; font-size: var(--fs-sm); }
@@ -836,16 +824,16 @@ textarea#editText {
 
 /* Increase Contrast (iOS and macOS): darker rings, secondary text and lines. The default look is unchanged. */
 @media (prefers-contrast: more) {
-  :root { --input: #5C606A; --muted-foreground: #45484F; --faint: #45484F; --line: #C3C6CD; --border: #8B8F99; --due: #A3211E; --due-text: #A3211E; --now: #6B4700; --done: #14614A; --done-text: #14614A; }
+  :root { --input: #2F4549; --muted-foreground: #13282C; --faint: #22383C; --line: #5E7478; --border: #46595D; --due: #7E2412; --due-text: #7E2412; --now: #553500; --done: #0D4534; --done-text: #0D4534; }
 }
 @media (prefers-contrast: more) and (prefers-color-scheme: dark) {
-  :root { --input: #A2A5AE; --muted-foreground: #C9CBD1; --faint: #C9CBD1; --line: #3B3F48; --border: #6B6F7A; --due: #FF9A92; --due-text: #FF9A92; --now: #F5CB78; --done: #7FD6B6; --done-text: #7FD6B6; }
+  :root { --input: #C6D3D2; --muted-foreground: #DCE7E5; --faint: #C6D3D2; --line: #6F8789; --border: #A3B5B4; --due: #FFB19E; --due-text: #FFB19E; --now: #F8D699; --done: #A5E3C9; --done-text: #A5E3C9; }
 }
 /* Forced colours drop backgrounds, so the selected section and the check use system colours. */
 @media (forced-colors: active) {
-  .seg button:is([aria-selected="true"], [aria-checked="true"], [aria-current="page"]), .nav-item[aria-current="page"], #switcher [aria-current="page"], .row.sel { outline: 2px solid Highlight; outline-offset: -2px; }
-  .row .circle.checked::after { forced-color-adjust: none; background: Highlight; border-color: Highlight; }
-  .circle.checked .ic { forced-color-adjust: none; color: HighlightText; }
+  .seg button:is([aria-selected="true"], [aria-checked="true"], [aria-current="page"]), .row.sel { outline: 2px solid Highlight; outline-offset: -2px; }
+  .circle::after { background: CanvasText; }
+  .spine { border: 1px solid CanvasText; }
 }
 
 /* Reduced motion (the kit): nothing moves; fades and colour only, all at 150ms. --dist only reaches
@@ -853,7 +841,7 @@ textarea#editText {
    timings, M.reduced and M.dist. */
 @media (prefers-reduced-motion: reduce) {
   :root { --dist: 0; --t-press: 150ms; --t-exit: 150ms; --t-move: 150ms; --t-sheet: 150ms; }
-  .switch::after, .rep-fold .trep, html body.ready #progressFill { transition: none; }
+  .switch::after, .rep-fold .trep { transition: none; }
   .sheet, .toast { animation: fade-in var(--t-move) var(--ease) !important; }
   .sheet { transition: none; } /* the keyboard offset (translate) moves at once */
   .row.enter { animation: fade-in var(--t-move) var(--ease); }
@@ -1152,9 +1140,9 @@ main.drop-files .list { outline: 2px dashed var(--ring); outline-offset: -2px; b
 [data-off~="letters"] :is(#inlineClip, #capClip, #card),
 [data-off~="energyDial"] :is(#energy, #pick, #sort),
 [data-off~="desk"] #ask { display: none !important; }
-/* Someday and Fun with no open task (html[data-gone], app.js paintGone): out of the tabs, the
-   sidebar and the edit sheet's place choices. The tab bar closes up to three, its thumb with it. */
+/* Someday and Fun with no open task (html[data-gone], app.js paintGone): out of the spines
+   and the edit sheet's place choices. The tab bar closes up to three, its thumb with it. */
 [data-gone~="someday"] :is(#switcher, .sidebar, #editSeg) [data-section="someday"],
-[data-gone~="fun"] :is(.sidebar, #editLane) [data-section="fun"] { display: none; }
+[data-gone~="fun"] :is(#switcher, .sidebar, #editLane) [data-section="fun"] { display: none; }
 /* The line that turns a task into a wait, and the one that opens an application, under the settings. */
 .edit-sheet :is(.wait-open, .apply-open) { background: none; border: 1px solid var(--border); font-size: var(--fs-name); font-weight: 500; }

@@ -1,6 +1,6 @@
-// Design D "Line" (2026-12-22): the state rings, Done today, the settings in New task, the open task as a
+// Design F "Spines" (2026-12-22): the closed lists around the open one, the state of a task, Done today, the settings in New task, the open task as a
 // page (phone) or a panel beside the list (PC). Mocked Worker; every task is made up.
-//   PORT=8133 node scripts/serve.mjs, then: APP_URL=http://localhost:8133/ node scripts/line-check.mjs
+//   PORT=8133 node scripts/serve.mjs, then: APP_URL=http://localhost:8133/ node scripts/spines-check.mjs
 import { chromium } from 'playwright';
 
 const APP = process.env.APP_URL || 'http://localhost:8131/';
@@ -43,8 +43,23 @@ async function run(phone) {
   const until = async (fn) => { for (let i = 0; i < 40; i++) { if (fn()) return true; await wait(100); } return false; };
   const find = (text) => Object.values(items).find((i) => i.text.startsWith(text));
   const state = (id) => page.getAttribute(`.row[data-id="${id}"]`, 'class');
-  check((await state('linelate0001')).includes('is-late') && (await state('linenow00001')).includes('is-now') && (await state('lineold00001')).includes('is-old') && (await state('lineopen0001')).trim() === 'row', n + ': the ring says late, today, waiting for weeks, open');
+  check((await state('linelate0001')).includes('is-late') && (await state('linenow00001')).includes('is-now') && (await state('lineold00001')).includes('is-old') && (await state('lineopen0001')).trim() === 'row', n + ': the dash says late, today, waiting for weeks, open');
   check((await page.textContent('#progress')).replace(/\s+/g, ' ').includes('1 of 6'), n + ': the header counts 1 of 6 ' + await page.textContent('#progress'));
+
+  // Spines: the open list has none; the ones before it stand above (PC: left), the rest below (right).
+  put('linesoon0001', 'Buy stamps', 'soon'); put('linebuild001', 'Build a shelf', 'build');
+  await page.reload(); await page.waitForSelector('.row[data-id="lineopen0001"]'); await wait(600);
+  const spines = () => page.evaluate(() => { const c = document.querySelector('.col').getBoundingClientRect(); const v = [...document.querySelectorAll('.spine')].filter((b) => b.getClientRects().length); const t = document.querySelector('.title-row').getBoundingClientRect();
+    return { side: v.map((b) => { const q = b.getBoundingClientRect(); return b.dataset.section + (innerWidth < 900 ? (q.bottom <= t.top + 1 ? ':above' : q.top >= t.bottom ? ':below' : ':OVER') : (q.right <= c.left + 1 ? ':above' : q.left >= c.right - 1 ? ':below' : ':OVER')); }).join(' '),
+      small: v.some((b) => { const q = b.getBoundingClientRect(); return q.width < 44 || q.height < 44; }), peek: v.map((b) => (b.querySelector('.peek') || {}).textContent) }; });
+  const end = phone ? '' : ' done:below';
+  let sp = await spines();
+  check(sp.side === 'soon:below build:below others:below' + end && sp.peek[0] === 'Buy stamps' && !sp.small, n + ': Today is open, the others closed with their next task ' + JSON.stringify(sp));
+  await page.locator('[data-section="build"]:visible').first().click(); await wait(600);
+  sp = await spines();
+  check(sp.side === 'today:above soon:above others:below' + end && await page.textContent('#title') === 'Build', n + ': Build opens between them ' + JSON.stringify(sp));
+  if (!phone) { await page.click('.nav-done'); await wait(600); sp = await spines(); check(sp.side === 'today:above soon:above build:above others:above' && await page.isVisible('.drow'), n + ': Done opens last ' + sp.side); }
+  await page.locator('[data-section="today"]:visible').first().click(); await wait(600);
 
   // Done today: fold, unfold, reopen, Undo
   check(await page.locator('.dt-row').count() === 1, n + ': what was done today sits under the list');
@@ -117,5 +132,5 @@ async function run(phone) {
 }
 await Promise.all([run(true), run(false)]);
 await browser.close();
-console.log(failed ? 'line-check: FAILED ' + failed : 'line-check: ok');
+console.log(failed ? 'spines-check: FAILED ' + failed : 'spines-check: ok');
 process.exit(failed ? 1 : 0);

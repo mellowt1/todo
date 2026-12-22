@@ -74,7 +74,7 @@ async function run(name, { phone, scheme, big, width }) {
     const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (wide > 0) { bad++; console.error(name, n, 'scrolls sideways by', wide); }
   };
-  const go = async (s) => { await page.click(phone ? `#switcher [data-section="${s}"]` : `.nav-item[data-section="${s === 'lanes' ? 'build' : s}"]`); await page.waitForTimeout(450); };
+  const go = async (s) => { await page.locator(`[data-section="${s}"]:visible`).first().click(); await page.waitForTimeout(450); };
   await shot('today');
   await page.click('.row[data-id="landlord00000001"] .text');
   await page.waitForTimeout(700); await shot('edit');
@@ -90,7 +90,7 @@ async function run(name, { phone, scheme, big, width }) {
   await page.click('.row[data-id="bikepump00000001"] .circle'); await page.waitForTimeout(420); await shot('tick');
   await page.waitForTimeout(1300);
   await go('soon'); await shot('soon');
-  await go('lanes'); await shot('lanes');
+  await go('build'); await shot('build'); await go('others'); await shot('others');
   await page.click(phone ? '#historyBtn' : '.nav-done'); await page.waitForTimeout(700); await shot('done');
   await ctx.close();
 }

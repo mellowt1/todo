@@ -406,10 +406,10 @@ await ctx.close();
     await shot(p, 'phone-done-history-dark');
     await p.click('#closeDone');
     if (OFF.has('laneSomeday')) {
-      // Switched off (app.js OFF): Someday is empty now, so it is not a tab. Lanes shows its empty state instead.
+      // Switched off (app.js OFF): Someday is empty now, so it has no spine. Build shows its empty state instead.
       assert.ok(await p.isHidden('#switcher button[data-section="someday"]'));
-      await p.click('#switcher button[data-section="lanes"]');
-      await shot(p, 'phone-empty-lanes-dark');
+      await p.click('#switcher button[data-section="build"]');
+      await shot(p, 'phone-empty-build-dark');
     } else {
       await p.click('#switcher button[data-section="someday"]');
       await shot(p, 'phone-empty-someday-dark');

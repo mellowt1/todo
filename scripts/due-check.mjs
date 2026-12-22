@@ -68,14 +68,14 @@ for (const [name, viewport, scheme] of [['due-phone', { width: 390, height: 844 
   await page.waitForSelector('.row[data-id="todayplain01"]');
   await page.waitForTimeout(600);
 
-  check(JSON.stringify(await order(page)) === JSON.stringify(['label:Due1', 'todaydue0001', 'label:Open2', 'todayplain01', 'todayfuture1']), name + ': Today puts what is due first ' + JSON.stringify(await order(page)));
+  check(JSON.stringify(await order(page)) === JSON.stringify(['todaydue0001', 'todayplain01', 'todayfuture1']), name + ': Today puts what is due first ' + JSON.stringify(await order(page)));
   await page.screenshot({ path: file(name + '-today') });
 
   await page.locator('[data-section="soon"]:visible').first().click();
   await page.waitForSelector('.row[data-id="soonnear0001"]');
   await page.waitForTimeout(500);
   const soon = await order(page);
-  check(JSON.stringify(soon) === JSON.stringify(['label:This week2', 'soonnear0001', 'soonmid00001', 'label:Later1', 'soonlate0001', 'label:No date2', 'soonplain001', 'soonplain002']), name + ': Soon dated by date, label, then newest first ' + JSON.stringify(soon));
+  check(JSON.stringify(soon) === JSON.stringify(['soonnear0001', 'soonmid00001', 'soonlate0001', 'label:No date', 'soonplain001', 'soonplain002']), name + ': Soon dated by date, label, then newest first ' + JSON.stringify(soon));
   await page.screenshot({ path: file(name + '-soon') });
 
   // Tick the undated ones off: the label goes with them.
@@ -84,7 +84,7 @@ for (const [name, viewport, scheme] of [['due-phone', { width: 390, height: 844 
     await page.waitForTimeout(1200); // the kit's tick: draw, hold half a second, then close the gap
   }
   const after = await order(page);
-  check(!after.some((x) => x.startsWith('label:No date')), name + ': no "No date" label once Soon has only dated tasks ' + JSON.stringify(after));
+  check(!after.some((x) => x.startsWith('label:')), name + ': no label once Soon has only dated tasks ' + JSON.stringify(after));
 
   await page.locator('[data-section="someday"]:visible').first().click();
   await page.waitForSelector('.row[data-id="somedayold01"]');

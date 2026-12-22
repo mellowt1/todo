@@ -78,18 +78,23 @@ for (const [name, viewport, scheme] of [['lanes-phone', { width: 390, height: 84
   await sync();
   check(w.items.today0000001.section === 'build', name + ': moved to Build');
 
-  // The Lanes tab (phone) or the Build line (PC).
-  const tab = phone ? 'lanes' : 'build';
-  await page.locator(`[data-section="${tab}"]:visible`).first().click();
+  // Each lane is a list of its own, on the phone and the PC.
+  await page.locator('[data-section="build"]:visible').first().click();
   await page.waitForSelector('.row[data-id="build0000001"]');
   await page.waitForTimeout(400);
-  check(await page.textContent('#title') === (phone ? 'Lanes' : 'Build'), name + ': the title says ' + await page.textContent('#title'));
+  check(await page.textContent('#title') === 'Build', name + ': the title says ' + await page.textContent('#title'));
   const rows = await order(page);
-  check(JSON.stringify(rows) === JSON.stringify(phone ? ['label:Build', 'today0000001', 'build0000001', 'build0000002', 'label:Fun', 'fun000000001', 'label:Others', 'label:Ana', 'other0000002', 'label:Sam', 'other0000001', 'other0000003'] : ['today0000001', 'build0000001', 'build0000002']), name + ': the lane lists its tasks ' + JSON.stringify(rows));
-  if (phone) check((await page.textContent('.sublabel-lane span')) === '3', name + ': the Build head counts 3');
-  if (phone) check((await page.textContent('#switcher [data-section="lanes"] .scount')) === '7', name + ': the switcher counts the lanes');
+  check(JSON.stringify(rows) === JSON.stringify(['today0000001', 'build0000001', 'build0000002']), name + ': the lane lists its tasks ' + JSON.stringify(rows));
+  if (phone) check((await page.textContent('#switcher [data-section="others"] .scount')) === '3' && (await page.textContent('#switcher [data-section="fun"] .peek')).length > 0, name + ': the closed lanes say how many wait and what is next');
   else check((await page.textContent('.nav-item[data-section="build"] .count')) === '3', name + ': the sidebar counts Build');
-  if (phone) check((await page.textContent('.row[data-id="other0000001"] .tname')) === 'Fix the router', name + ': an Others row leaves the name to its head');
+  await page.locator('[data-section="others"]:visible').first().click();
+  await page.waitForSelector('.row[data-id="other0000001"]');
+  await page.waitForTimeout(400);
+  const oth = await order(page);
+  check(JSON.stringify(oth) === JSON.stringify(['label:Ana', 'other0000002', 'label:Sam', 'other0000001', 'other0000003']), name + ': Others goes person by person ' + JSON.stringify(oth));
+  check((await page.textContent('.row[data-id="other0000001"] .tname')) === 'Fix the router', name + ': an Others row leaves the name to its head');
+  await page.locator('[data-section="build"]:visible').first().click();
+  await page.waitForTimeout(500);
   await page.screenshot({ path: file(name + '-tab'), fullPage: true });
 
   // The edit sheet: the lane group shows the lane; Soon takes it back out.
