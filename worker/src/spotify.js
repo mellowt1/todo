@@ -119,7 +119,8 @@ async function devices(token) {
 async function startOn(token, device, uri) {
   const r = await fetch(API + '/me/player/play?device_id=' + encodeURIComponent(device.id), {
     method: 'PUT', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ context_uri: uri }), signal: AbortSignal.timeout(8000),
+    // A playlist is a context; one song (src/song.js, Today's song) is a list of its own.
+    body: JSON.stringify(uri.startsWith('spotify:track:') ? { uris: [uri] } : { context_uri: uri }), signal: AbortSignal.timeout(8000),
   });
   return r.status;
 }

@@ -1,0 +1,161 @@
+/* Today's song (Paul, 2026-12-22): Morning opens as a record cover with one of his own songs on it.
+ * One song a day, the same one all day on every screen, picked from what he already likes and plays:
+ * no Claude, no search, nothing new to him. A song stays away for KEEP_DAYS, an artist for ARTIST_DAYS
+ * where the choice allows it. When every song has had its turn, the one from longest ago comes back.
+ *
+ *   GET  /api/song/:code        -> { date, song: { title, artist, cover, url, uri, ms } | null, why? }
+ *   POST /api/song/:code/play   <- { kind: "phone" | "computer" }  -> { ok, device? } | { ok: false, why, waiting? }
+ *   POST /api/song/:code/pause  -> { ok }            only when today's song is what is playing
+ *   POST /api/song/:code/now    -> { playing, left } today's song on right now, and the ms left of it
+ *   POST /api/song/:code/end    -> { ended } | { ended: false, left }
+ *        Spotify goes on with songs of its own after a single one. The page asks this just before
+ *        the end; the song is paused in its last seconds, so the music stops there.
+ *
+ * The song to play is always the hub's own, never one a request names. Music Paul put on himself is
+ * never paused: pause and end look at what is playing first.
+ * KV: song:days { days: [{ date, song }] }, newest first. The login and scopes are src/spotify.js. */
+
+import { CODE, safeEqual } from './todo.js';
+import { local, addDays } from './morning.js';
+import { accessToken, canMake, configured, play, API, KINDS } from './spotify.js';
+
+export const DAYS_KEY = 'song:days';
+export const KEEP_DAYS = 60;
+export const ARTIST_DAYS = 7;
+export const LAST = 2500; // the song's last ms, in which it may be paused
+const MIN_MS = 60 * 1000;
+const MAX_MS = 9 * 60 * 1000;
+const TID = /^[A-Za-z0-9]{22}$/;
+const COVER = /^https:\/\/i\.scdn\.co\/image\/[A-Za-z0-9]+$/;
+
+/* Pure: Spotify's answers -> his songs, each once, that can be today's. */
+export function songsFrom(pages) {
+  const out = new Map();
+  for (const d of pages) {
+    for (const it of (d && Array.isArray(d.items) ? d.items : [])) {
+      const t = it && (it.track || it.item || it);
+      if (!t || (t.type && t.type !== 'track') || t.is_local || t.is_playable === false || !TID.test(t.id || '') || !t.name) continue;
+      if (!(t.duration_ms >= MIN_MS && t.duration_ms <= MAX_MS) || out.has(t.id)) continue;
+      const images = ((t.album && t.album.images) || []).filter((i) => i && COVER.test(i.url || ''));
+      images.sort((a, b) => (b.width || 0) - (a.width || 0));
+      out.set(t.id, {
+        uri: 'spotify:track:' + t.id,
+        title: String(t.name).slice(0, 150),
+        artist: (t.artists || []).map((a) => a && a.name).filter(Boolean).slice(0, 2).join(', ').slice(0, 100) || 'Unknown',
+        cover: images[0] ? images[0].url : null,
+        url: 'https://open.spotify.com/track/' + t.id,
+        ms: t.duration_ms,
+      });
+    }
+  }
+  return [...out.values()];
+}
+
+/* A steady number for a song on a day, so two screens opening at once get the same song. */
+export function rank(date, uri) {
+  let h = 2166136261;
+  for (const c of date + uri) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13;
+  return h >>> 0;
+}
+
+/* Pure: his songs and the days before -> today's song, or null without songs. */
+export function pick(songs, days, date) {
+  if (!songs.length) return null;
+  const lastOn = new Map();
+  for (const d of days) if (!lastOn.has(d.song.uri)) lastOn.set(d.song.uri, d.date);
+  const rested = songs.filter((s) => !(lastOn.get(s.uri) > addDays(date, -KEEP_DAYS)));
+  if (!rested.length) return [...songs].sort((a, b) => (lastOn.get(a.uri) < lastOn.get(b.uri) ? -1 : 1))[0];
+  const lately = new Set(days.filter((d) => d.date > addDays(date, -ARTIST_DAYS)).map((d) => d.song.artist));
+  const others = rested.filter((s) => !lately.has(s.artist));
+  return (others.length ? others : rested).reduce((a, b) => (rank(date, b.uri) < rank(date, a.uri) ? b : a));
+}
+
+async function get(token, path) {
+  try {
+    const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(8000) });
+    return r.status === 200 ? await r.json() : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+/* What he plays most (all years, half a year), the newest liked songs, and a page from somewhere in
+ * the older ones, a different place each day. */
+async function hisSongs(token, date) {
+  const [years, months, liked] = await Promise.all([
+    get(token, '/me/top/tracks?time_range=long_term&limit=50'),
+    get(token, '/me/top/tracks?time_range=medium_term&limit=50'),
+    get(token, '/me/tracks?limit=50'),
+  ]);
+  const total = (liked && liked.total) || 0;
+  const older = total > 50 ? await get(token, '/me/tracks?limit=50&offset=' + (50 + (rank(date, 'older') % (total - 50)))) : null;
+  return songsFrom([years, months, liked, older]);
+}
+
+async function readDays(env) {
+  const d = await env.HUB_KV.get(DAYS_KEY, 'json');
+  return d && Array.isArray(d.days) ? d.days.filter((x) => x && x.date && x.song && x.song.uri) : [];
+}
+
+export async function todaysSong(env, now = Date.now()) {
+  const date = local(now).date;
+  const days = await readDays(env);
+  const today = days.find((d) => d.date === date);
+  if (today) return { date, song: today.song };
+  if (!configured(env)) return { date, song: null, why: 'not set up' };
+  const token = await accessToken(env, now);
+  if (!token) return { date, song: null, why: 'not connected' };
+  if (!(await canMake(env))) return { date, song: null, why: 'connect again' };
+  const song = pick(await hisSongs(token, date), days, date);
+  if (!song) return { date, song: null, why: 'no songs' };
+  // Longer than KEEP_DAYS, so "longest ago" is known once every song has had its turn.
+  await env.HUB_KV.put(DAYS_KEY, JSON.stringify({ days: [{ date, song }, ...days].slice(0, 400) }));
+  return { date, song };
+}
+
+/* Is today's song what is playing? { token, playing, left } */
+async function nowOn(env, song, now) {
+  const token = await accessToken(env, now);
+  const p = token && song ? await get(token, '/me/player') : null;
+  // Spotify may play the same recording under another id and names the asked one in linked_from.
+  const uris = p && p.item ? [p.item.uri, p.item.linked_from && p.item.linked_from.uri] : [];
+  const playing = !!(p && p.is_playing && uris.includes(song.uri));
+  return { token, playing, left: playing ? Math.max(0, p.item.duration_ms - (p.progress_ms || 0)) : 0 };
+}
+
+async function pause(token) {
+  try {
+    const r = await fetch(API + '/me/player/pause', { method: 'PUT', headers: { Authorization: 'Bearer ' + token }, signal: AbortSignal.timeout(8000) });
+    return r.ok;
+  } catch (e) {
+    return false;
+  }
+}
+
+export async function handleSong(request, env, rest, json, ctx, now = Date.now()) {
+  const [code = '', act] = rest;
+  if (!CODE.test(code)) return json({ error: 'bad code' }, request, 400);
+  if (!env.TODO_CODE || !safeEqual(code, env.TODO_CODE)) return json({ error: 'unknown code' }, request, 404);
+  if (rest.length > 2 || (act !== undefined && !['play', 'pause', 'now', 'end'].includes(act))) return json({ error: 'not found' }, request, 404);
+  if (request.method !== (act ? 'POST' : 'GET')) return json({ error: 'method' }, request, 405);
+
+  const today = await todaysSong(env, now);
+  if (!act) return json(today, request);
+  if (!today.song) return json({ ok: false, playing: false, ended: false, left: 0, why: today.why }, request);
+
+  if (act === 'play') {
+    const text = await request.text();
+    let kind = null;
+    try { kind = text.length < 200 ? JSON.parse(text).kind : null; } catch (e) { /* answered below */ }
+    if (!Object.hasOwn(KINDS, String(kind))) return json({ error: 'kind: phone or computer' }, request, 400);
+    const { later, ...out } = await play(env, today.song.uri, kind, ctx && ctx.waitUntil ? (p) => ctx.waitUntil(p) : null, now);
+    return json(out, request);
+  }
+  const on = await nowOn(env, today.song, now);
+  if (act === 'now') return json({ playing: on.playing, left: on.left }, request);
+  if (act === 'pause') return json({ ok: on.playing ? await pause(on.token) : true }, request);
+  if (!on.playing) return json({ ended: true, left: 0 }, request);
+  if (on.left > LAST) return json({ ended: false, left: on.left }, request);
+  return json({ ended: await pause(on.token), left: 0 }, request);
+}
