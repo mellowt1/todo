@@ -1,4 +1,4 @@
-// The shadcn redesign (2026-12-22): every main screen on a phone and a PC, light and dark, against a
+// The redesign (2026-12-22): every main screen on a phone and a PC, light and dark, against a
 // mocked Worker. Screenshots only. Every task and name is made up.
 //   PORT=8131 npm run serve, then: APP_URL=http://localhost:8131/ OUT=<folder> node scripts/redesign-shots.mjs
 // BIG=1.35 also shows the phone with larger system text.

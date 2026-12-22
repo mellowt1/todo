@@ -4,8 +4,8 @@
   "description": "Paul's to-do list. Today, Soon, Someday.",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#FFFFFF",
-  "theme_color": "#3F7D5C",
+  "background_color": "#0D0E10",
+  "theme_color": "#0D0E10",
   "icons": [
     { "src": "icons/icon-180.png", "sizes": "180x180", "type": "image/png" },
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },

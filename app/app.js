@@ -451,14 +451,19 @@
   }
 
   /* ---------- Actions ---------- */
-  function addTask(text) {
+  // set: what the add sheet chose (place, date, repeat); a place Paul chose is never moved by Tidy.
+  function addTask(text, set = {}) {
     text = cleanText(text);
     if (!text) return;
     if (isRestless(text)) return addRestless(text);
     const id = newId();
     justAdded.add(id);
-    upsert({ id, text, section: addTo(), done: false, doneAt: null, pos: now() });
-    tidyLater(id, text, false, ui.section).finally(() => wantsReturnDate(id));
+    const today = ymd(new Date(now()));
+    const date = set.date || (set.repeat ? today : '');
+    if (date) text = withDate(text, date);
+    const section = set.place || (date > today && addTo() === 'today' ? 'soon' : addTo());
+    upsert(Object.assign({ id, text, section, done: false, doneAt: null, pos: now() }, set.repeat ? { repeat: { every: set.repeat, until: null } } : null));
+    tidyLater(id, text, false, set.place || date ? '' : ui.section).finally(() => wantsReturnDate(id));
     return id;
   }
 
@@ -1021,9 +1026,9 @@
     const t = new Date(d + 'T12:00:00');
     const today = new Date();
     const diff = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-    // A passed day in the last week by its name ("Yesterday", "Thu"), older by its date.
-    const words = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff < 0 && diff > -7 ? DAYS[t.getDay()] : t.getDate() + ' ' + MONTHS[t.getMonth()];
-    return { words, state: diff < 0 ? ' late' : diff === 0 ? ' now' : '' }; // due now red with a dot, later grey
+    // A day within a week either way by its name ("Yesterday", "Thu"; a passed one is red), others by date.
+    const words = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff > -7 && diff < 7 ? DAYS[t.getDay()] : t.getDate() + ' ' + MONTHS[t.getMonth()];
+    return { words, state: diff < 0 ? ' late' : diff === 0 ? ' now' : '' }; // late red, today amber, later grey
   }
   // A chase in Today (Phase 3): the task the hub made when a Waiting on item came due
   // (worker/src/waiting.js), with its item; null for any other task. Today only, so the Others
@@ -1060,16 +1065,26 @@
     if (/^Apply: /.test(it.text)) return 'Defence digest';
     return 'paul-hub';
   }
+  const SRC_ICON = { 'a letter': 'clip', 'the cleaning rota': 'clean', Lift: 'gym', 'the bin calendar': 'bins', Morning: 'bell', 'Waiting on': 'wait', 'the Network map': 'people', 'the Skills plan': 'book' };
+  // In the row a source is a small icon, with its words for a screen reader and on hover. One with no
+  // icon (a vacancy, mail) already shows its link; the open task says it in words.
   function sourceHtml(it) {
     const s = sourceOf(it);
-    return s ? '<span class="tsrc">From ' + s + '</span>' : '';
+    if (!s) return '';
+    return '<span class="tsrc" title="From ' + s + '">' + (SRC_ICON[s] ? '<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-' + SRC_ICON[s] + '"/></svg>' : '') + '<span class="sr-only">From ' + s + '</span></span>';
   }
   // Two weeks on Today with no date: it says so in the row, where a push would nag.
   const SAT_DAYS = 14;
+  const satDays = (it) => (it.section !== 'today' || dueKey(it) || !it.pos ? 0 : Math.floor((now() - it.pos) / 864e5));
   function satHtml(it) {
-    if (it.section !== 'today' || dueKey(it) || !it.pos) return '';
-    const n = Math.floor((now() - it.pos) / 864e5);
-    return n < SAT_DAYS ? '' : '<span class="tsat">Here ' + Math.floor(n / 7) + ' weeks</span>';
+    const n = satDays(it);
+    return n < SAT_DAYS ? '' : '<span class="tsat"><span class="sr-only">Here </span>' + Math.floor(n / 7) + ' weeks</span>';
+  }
+  // How a task stands, drawn by its ring (app.css .circle): late, due today, or here for weeks.
+  function stateOf(it) {
+    const due = nameParts(it).due;
+    const s = due ? dueLabel(due).state.trim() : '';
+    return s === 'late' ? ' is-late' : s === 'now' ? ' is-now' : satDays(it) >= SAT_DAYS ? ' is-old' : '';
   }
   function textHtml(it, withSkill = true) {
     const p = nameParts(it);
@@ -1077,7 +1092,7 @@
     let meta = '';
     if (it.week === true && !it.done && it.section !== 'soon') meta += WEEK_ICON; // Soon has its group
     if (it.repeat && !it.done) meta += REPEAT_ICON;
-    if (p.due) { const d = dueLabel(p.due); meta += '<span class="tdue' + (it.done ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + d.words + (p.time ? ' ' + p.time : '') + '</span>'; }
+    if (p.due) { const d = dueLabel(p.due); meta += '<span class="tdue' + (it.done ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + (p.time && d.state === ' now' && !it.done ? '<span class="sr-only">Today </span>' + p.time : d.words + (p.time ? ' ' + p.time : '')) + '</span>'; }
     else if (undatedAppt(it)) meta += '<span class="tdue nodate" title="An appointment: write its day in the task">No date yet</span>';
     if (!it.done && !w) meta += sourceHtml(it) + satHtml(it);
     // The confirmed energy level, a small battery (a guess shows only in the edit sheet).
@@ -1126,7 +1141,7 @@
     const moves = SECTIONS.filter(placeShown).map((s) =>
       '<button data-move="' + s + '"' + (s === it.section ? ' aria-current="true" tabindex="-1"' : '') + '>' + LABEL[s] + '</button>').join('');
     const w = chaseOf(it);
-    return '<li class="row' + (enter ? ' enter' : '') + (w ? ' chase' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
+    return '<li class="row' + (enter ? ' enter' : '') + (w ? ' chase' : stateOf(it)) + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
       '<div class="swipe-done" aria-hidden="true"><svg class="ic ic-2" width="24" height="24"><use href="#i-check"/></svg></div>' +
       '<div class="swipe-move"><span class="move-group">' + moves + '</span></div>' +
       '<div class="row-inner">' +
@@ -1185,9 +1200,9 @@
     const xp = xpSum(doneSince(m).flatMap(paysAt));
     if (!$('progressN')) $('progressText').innerHTML = '<span id="progressN" class="roll"></span><span id="progressRest"></span>';
     rollTo($('progressN'), String(ticked));
-    $('progressRest').textContent = ' of ' + total + ' done';
+    $('progressRest').innerHTML = ' of ' + total + '<span class="sr-only"> done</span>';
     $('progressXp').textContent = xp ? fmt(xp) + ' XP' : '';
-    $('progressFill').style.transform = 'scaleX(' + (ticked / total).toFixed(3) + ')';
+    $('progressFill').style.strokeDashoffset = (1 - ticked / total).toFixed(3);
   }
 
   // Today cleared: what the day paid, skill by skill, with the level when the board has it.
@@ -1236,6 +1251,7 @@
       const it = items[revealed.dataset.id];
       if (!it || it.done || view !== 'list' || it.section !== ui.section) closeReveal();
     }
+    if (docked() && !$('edit').hidden && editId !== null && (!items[editId] || items[editId].done)) closeEdit();
     renderChrome();
     if (leaving.size || pressed || menuRow || revealed) { renderQueued = true; return; }
     renderQueued = false;
@@ -1250,7 +1266,7 @@
     // Today's date beside the title, Today only.
     const dl = $('dateLine');
     dl.hidden = !(view === 'list' && ui.section === 'today');
-    if (!dl.hidden) { const d = new Date(now()); dl.textContent = DAYNAME[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+    if (!dl.hidden) { const d = new Date(now()); dl.textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
     paintGone();
 
     for (const b of document.querySelectorAll('#switcher button')) {
@@ -1264,7 +1280,7 @@
     }
     // The phone switcher shows how much waits in Soon and Someday, as the sidebar does.
     for (const c of document.querySelectorAll('#switcher .scount')) {
-      const n = countIn(c.parentElement.dataset.section);
+      const n = countIn(c.closest('button').dataset.section);
       c.textContent = n ? String(n) : '';
     }
     renderProgress();
@@ -1317,12 +1333,23 @@
       const soon = ui.section === 'soon';
       const flagged = soon ? rows.filter((it) => it.week === true).length : 0;
       const rest = rows.slice(flagged);
-      const dated = flagged && rest.length && dueKey(rest[0]) ? flagged : -1;
       const firstUndated = rest.findIndex((it) => !dueKey(it));
       const undated = soon && firstUndated >= 0 ? flagged + firstUndated : -1;
-      const label = (i) => (flagged && i === 0 ? '<li class="sublabel sublabel-week">This week<span>' + flagged + ' left</span></li>'
-        : i === dated ? '<li class="sublabel">Dated</li>'
-        : i === undated && i > 0 ? '<li class="sublabel">No date</li>' : '');
+      const nDated = soon ? (undated < 0 ? rows.length : undated) - flagged : 0;
+      // Without a flagged group the dated tasks split at a week from now: This week, then Later.
+      const week = plusDays(ymd(new Date(now())), 7);
+      const near = flagged ? 0 : rows.slice(0, nDated).filter((it) => dueKey(it).slice(0, 10) < week).length;
+      const head = (words, n) => '<li class="sublabel">' + words + '<span>' + n + '</span></li>';
+      // Today: what has a day or needs an answer first (openIn puts it on top), then the rest.
+      const isDue = (it) => { const k = dueKey(it); return !!chaseOf(it) || undatedAppt(it) || (!!k && k.slice(0, 10) <= ymd(new Date(now()))); };
+      const nDue = ui.section === 'today' ? rows.filter(isDue).length : 0;
+      const label = (i) => (ui.section === 'today' ? (i === 0 && nDue ? head('Due', nDue) : i === nDue ? head('Open', rows.length - nDue) : '')
+        : !soon ? ''
+        : flagged && i === 0 ? '<li class="sublabel sublabel-week">This week<span>' + flagged + ' left</span></li>'
+        : i === undated ? head('No date', rows.length - undated)
+        : flagged ? (i === flagged ? head('Dated', nDated) : '')
+        : i === 0 && near ? head('This week', near)
+        : i === near ? head('Later', nDated - near) : '');
       // The Lanes tab: a head for each lane that has tasks, with its count.
       const lanesTab = ui.section === 'lanes';
       const laneHead = (it, i) => (i === 0 || rows[i - 1].section !== it.section
@@ -1378,11 +1405,13 @@
     if (rw.innerHTML !== rewards) rw.innerHTML = rewards;
     rw.hidden = !rewards;
     renderWeek(view === 'done' && loaded ? doneList() : []);
+    renderDoneToday(emptyText === ALL_DONE);
+    paintSel();
     // The empty state arrives a moment after the last row has gone, rising 4px.
     if (same && emptyText && !emptyWas) {
       play(empty, [{ opacity: 0, transform: 'translateY(' + 4 * M.dist + 'px)' }, { opacity: 1, transform: 'none' }], { delay: 60, fill: 'backwards' });
     }
-    const cmp = html.replace(/ class="row enter"/g, ' class="row"');
+    const cmp = html.replace(/ class="row enter/g, ' class="row');
     if (same && cmp === lastHtml) { justAdded.clear(); return; } // nothing changed: a running entrance plays on
 
     const a = document.activeElement;
@@ -1435,6 +1464,44 @@
     if (more) moreObserver.observe(more);
     // B6: the first list with rows after load.
     if (!nudgeSeen && ids && ids.size) { nudgeSeen = true; maybeNudge(); }
+  }
+
+  /* ---------- Done today ----------
+   * What was ticked off today stays under Today's list, newest first, with the day's XP; the head
+   * folds it. Its check reopens the task. When Today is cleared the rewards take its place. */
+  let doneTodayHtml = '';
+  function renderDoneToday(cleared) {
+    const el = $('doneToday');
+    const done = view === 'list' && ui.section === 'today' && loaded && !cleared
+      ? doneSince(midnight()).filter((i) => i.section === 'today').sort((a, b) => b.doneAt - a.doneAt) : [];
+    el.hidden = !done.length;
+    const open = ui.doneShut !== true;
+    const html = !done.length ? '' : '<button type="button" class="sublabel dt-head" aria-expanded="' + open + '">Done<span>' + done.length + '</span>' +
+      '<span class="dt-xp">' + fmt(xpSum(doneSince(midnight()).flatMap(paysAt))) + ' XP</span></button>' +
+      (open ? '<ul>' + done.map((it) => {
+        const t = new Date(it.doneAt);
+        return '<li class="dt-row" data-id="' + it.id + '"><button type="button" class="dt-check" aria-label="Reopen ' + esc(nameParts(it).name) + '"><span class="dcheck" aria-hidden="true"><svg class="ic ic-2" width="14" height="14"><use href="#i-check"/></svg></span></button>' +
+          '<span class="dt-name">' + esc(nameParts(it).name) + '</span><span class="dt-time">' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + '</span></li>';
+      }).join('') + '</ul>' : '');
+    if (html === doneTodayHtml) return;
+    const had = new Set(Array.from(el.querySelectorAll('.dt-row'), (x) => x.dataset.id));
+    const was = !!doneTodayHtml && had.size;
+    doneTodayHtml = html;
+    el.innerHTML = html;
+    if (was) for (const x of el.querySelectorAll('.dt-row')) if (!had.has(x.dataset.id)) play(x, [{ opacity: 0 }, { opacity: 1 }]);
+  }
+  $('doneToday').addEventListener('click', (e) => {
+    if (e.target.closest('.dt-head')) { ui.doneShut = ui.doneShut !== true; saveUi(); renderDoneToday(false); $('doneToday').querySelector('.dt-head').focus({ preventScroll: true }); return; }
+    const b = e.target.closest('.dt-check');
+    if (b) reopen(b.closest('.dt-row').dataset.id);
+  });
+
+  // The PC shows the open task beside the list, and its row stays lit.
+  function paintSel() {
+    const id = docked() && !$('edit').hidden ? editId : null;
+    for (const x of $('list').querySelectorAll('.row.sel')) if (x.dataset.id !== id) x.classList.remove('sel');
+    const row = id && byId(id);
+    if (row) row.classList.add('sel');
   }
 
   // The list's content changed wholesale. A section switch fades it in with no slide and no
@@ -1514,6 +1581,7 @@
     if (s === 'done') { view = 'done'; doneShown = DONE_PAGE; }
     else { view = 'list'; ui.section = s; saveUi(); }
     hideInline(true);
+    if (docked() && !$('edit').hidden) closeEdit();
     render();
     window.scrollTo(0, 0);
     if (was !== view) layer(view === 'done', ghost);
@@ -2159,6 +2227,10 @@
   /* ---------- Sheets ---------- */
   // The sheets are modal: what is behind them goes inert, and focus goes
   // back to the opener when they close (pass opener false on close to skip that).
+  // The PC keeps the open task beside the list (2026-12-22): that one sheet is not modal there.
+  const docked = () => desk.matches;
+  const blocks = (wrap) => !(docked() && wrap.id === 'edit');
+  const blocked = () => Array.from(modals.keys()).some(blocks);
   const modals = new Map(); // open wrap -> { el, id, key } of its opener
   // Whether the last thing Paul did was a key press, so a sheet knows how it was opened.
   let keyed = false;
@@ -2170,7 +2242,7 @@
     const back = open ? null : modals.get(wrap);
     if (open) {
       if (!self && !modals.has(wrap)) Views.view('sheet:' + wrap.id.toLowerCase()); // one already open is not counted again
-      box.setAttribute('aria-modal', 'true');
+      if (blocks(wrap)) box.setAttribute('aria-modal', 'true');
       const el = opener || document.activeElement;
       const row = el && el.closest ? el.closest('#list > [data-id]') : null;
       modals.set(wrap, { el, id: row ? row.dataset.id : null, key: keyed || desk.matches });
@@ -2178,7 +2250,7 @@
       box.removeAttribute('aria-modal');
       modals.delete(wrap);
     }
-    const on = modals.size > 0;
+    const on = blocked();
     for (const el of [document.querySelector('.sidebar'), document.querySelector('main'), $('fab'), $('switcher'), toastEl]) el.inert = on;
     if (!back || opener === false) return;
     const a = document.activeElement;
@@ -2213,6 +2285,8 @@
     modal(false, wrap, refocus);
     let frames;
     if (M.reduced) frames = [{ opacity: 1 }, { opacity: 0 }];
+    // The open task: a page that goes back to the right on the phone, a panel that fades on the PC.
+    else if (wrap.id === 'edit') frames = desk.matches ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }];
     // Desktop sheets are centred with transform, so the scale rides on its own property.
     else if (desk.matches) frames = [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.98 }];
     else {
@@ -2284,7 +2358,7 @@
     let s = null;
     let back = [];   // the snap-back glides
     sheet.addEventListener('pointerdown', (e) => {
-      if (desk.matches || closingSheets.has(sheet) || e.target.closest('textarea, input, button, select, a, label, summary, .stage, .chip-opts, .sheet-body.scrolls')) return;
+      if (desk.matches || wrap.id === 'edit' || closingSheets.has(sheet) || e.target.closest('textarea, input, button, select, a, label, summary, .stage, .chip-opts, .sheet-body.scrolls')) return;
       s = { x0: e.clientX, y0: e.clientY, dy: 0, pid: e.pointerId, h: 0, pts: [], on: false };
     });
     sheet.addEventListener('pointermove', (e) => {
@@ -2341,6 +2415,9 @@
     paintCapAdd();
     capAdded = [];
     capUndo = null;
+    capSet = { place: null, date: '', repeat: '' };
+    capMenu = null;
+    paintCapSet();
     $('capAdded').textContent = '';
     capLabel();
     // Start where the keyboard will be, so the sheet does not land and then jump.
@@ -2351,6 +2428,45 @@
     kbTimer = setTimeout(() => { if (!keyboard()) placeSheet(); }, 600); // no keyboard came
   }
   let kbTimer = 0;
+  /* Add settings (2026-12-22): the list, a day and a repeat, all optional. The list and the repeat
+   * open their choices on the line above, so the keyboard stays up; the day is the phone's own picker.
+   * The list stays for the next line; the day and the repeat go with the task they were set for. */
+  let capSet = { place: null, date: '', repeat: '' };
+  let capMenu = null; // 'place' | 'repeat'
+  const capTo = () => capSet.place || (capSet.date > ymd(new Date(now())) && addTo() === 'today' ? 'soon' : addTo());
+  function paintCapSet() {
+    const ic = (n) => '<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
+    const pi = { today: 'check', soon: 'calendar', someday: 'moon' };
+    $('capPlace').innerHTML = (capTo() === 'today' ? '<i class="tab-dot" aria-hidden="true"></i>' : ic(pi[capTo()] || 'list')) + LABEL[capTo()];
+    $('capPlace').setAttribute('aria-label', 'List: ' + LABEL[capTo()] + '. Change');
+    $('capRepeat').innerHTML = ic('repeat') + (capSet.repeat ? REPEAT_LABEL[capSet.repeat] : 'Repeat');
+    $('capRepeat').classList.toggle('on', !!capSet.repeat);
+    $('capDate').value = capSet.date;
+    $('capDateVal').textContent = capSet.date ? dueLabel(capSet.date).words : 'Date';
+    $('capDateChip').classList.toggle('on', !!capSet.date);
+    for (const k of ['place', 'repeat']) $(k === 'place' ? 'capPlace' : 'capRepeat').setAttribute('aria-expanded', String(capMenu === k));
+    const box = $('capOpts');
+    box.hidden = !capMenu;
+    if (!capMenu) return;
+    box.setAttribute('aria-label', capMenu === 'place' ? 'List' : 'Repeat');
+    const opts = capMenu === 'place' ? PLACES.filter(placeShown).map((s) => [s, LABEL[s]]) : [['', 'Once'], ...Object.entries(REPEAT_LABEL)];
+    const cur = capMenu === 'place' ? capTo() : capSet.repeat;
+    box.innerHTML = opts.map(([v, w]) => '<button type="button" role="radio" aria-checked="' + (v === cur) + '" data-v="' + v + '">' + w + '</button>').join('');
+  }
+  for (const [id, k] of [['capPlace', 'place'], ['capRepeat', 'repeat']]) {
+    $(id).addEventListener('pointerdown', (e) => e.preventDefault()); // the field keeps the keyboard
+    $(id).addEventListener('click', () => { capMenu = capMenu === k ? null : k; paintCapSet(); });
+  }
+  $('capOpts').addEventListener('pointerdown', (e) => e.preventDefault());
+  $('capOpts').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    capSet[capMenu] = b.dataset.v;
+    capMenu = null;
+    paintCapSet();
+    capLabel();
+  });
+  $('capDate').addEventListener('change', () => { capSet.date = $('capDate').value; paintCapSet(); capLabel(); capInput.focus({ preventScroll: true }); });
   // What Return just saved stays in the sheet, ticked, so a cleared field reads as saved.
   let capAdded = [];
   // Only the new line is added, growing from nothing. Past three lines the first closes at the
@@ -2384,7 +2500,7 @@
   // The label crossfades only when its words change.
   function capLabel() {
     const l = $('capLabel');
-    const t = isRestless(capInput.value.trim()) ? 'Adds to the Restless list' : (capAdded.length ? 'Added to ' : 'Adds to ') + LABEL[addTo()];
+    const t = isRestless(capInput.value.trim()) ? 'Adds to the Restless list' : (capAdded.length ? 'Added to ' : 'Adds to ') + LABEL[capTo()];
     if (l.textContent === t) return;
     l.textContent = t;
     if (!$('capture').hidden) play(l, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press });
@@ -2428,7 +2544,7 @@
     const v = cleanText(capInput.value);
     capInput.value = '';
     capInput.blur();
-    if (v) addTask(v); // written at the tap: the page can hide before the sheet has left
+    if (v) addTask(v, capSet); // written at the tap: the page can hide before the sheet has left
     const held = capUndo;
     capUndo = null;
     closeSheet($('capture'), () => {
@@ -2442,13 +2558,18 @@
     const v = cleanText(capInput.value);
     if (!v) return closeCapture(); // Return on an empty field means finished
     const rest = isRestless(v);
-    const id = addTask(v);
+    const to = capTo();
+    const id = addTask(v, capSet);
     capInput.value = '';
     paintCapAdd();
     if (rest) { capLabel(); if (id) say('Sent to the Restless list.'); return; } // the toast says what the hub made of it
+    const own = to === addTo();
     capAdded.push(v);
-    addCapLine(v, id);
-    say('Added to ' + LABEL[addTo()] + '.');
+    addCapLine(v + (capSet.date ? ', ' + dueLabel(capSet.date).words : '') + (own ? '' : ', in ' + LABEL[to]), id);
+    capSet = { place: capSet.place, date: '', repeat: '' };
+    capMenu = null;
+    paintCapSet();
+    say('Added to ' + LABEL[to] + '.');
   }
   function paintCapAdd() { $('capAdd').disabled = !capInput.value.trim(); }
   capInput.addEventListener('keydown', (e) => {
@@ -2466,7 +2587,7 @@
   $('capAdd').addEventListener('click', () => { if (capInput.value.trim()) capAddNow(); capInput.focus({ preventScroll: true }); });
   $('fab').addEventListener('click', openAdd);
   $('capDone').addEventListener('click', closeCapture);
-  $('addDesk').addEventListener('click', () => (inlineOn ? hideInline() : showInline()));
+  $('addDesk').addEventListener('click', () => (inlineOn ? hideInline() : openAdd()));
 
   // The desktop add field opens in a grid slot (0fr to 1fr), so the rows below make room
   // smoothly, and closes the same way. Reduced motion: it fades.
@@ -2514,6 +2635,11 @@
   let editFrom = null; // { id, section, pos } when the sheet opened
   let editTimer = 0;
   function openEdit(id) {
+    // Another task is open beside the list: it is saved, and this one takes its place.
+    if (editId !== null) {
+      if (editId === id) { if (keyed) editText.focus(); return; }
+      movedToast(settleEdit());
+    }
     const it = items[id];
     const row = list.querySelector('.row[data-id="' + id + '"]');
     if (!it || leaving.has(id) || (row && gone(row))) return; // a task about to leave does not open
@@ -2524,7 +2650,10 @@
     $('editApply').hidden = !isApply(it);
     chipOpen = null;
     for (const o of $('editChips').querySelectorAll('.chip-opts')) o.hidden = true;
-    $('chipRow').hidden = false;
+    $('editBack').textContent = LABEL[ui.section];
+    const src = sourceOf(it);
+    $('editSource').hidden = !src;
+    $('editSource').textContent = src ? src[0].toUpperCase() + src.slice(1) : '';
     paintEditEnergy(it);
     $('editWait').hidden = !!it.waiting; // a chase task is already part of one
     paintEditStart(it);
@@ -2543,7 +2672,10 @@
     // The thumb takes its place in this frame; it glides again from the next one.
     void seg.offsetWidth;
     requestAnimationFrame(() => seg.classList.remove('instant'));
-    if (desk.matches) { editText.focus(); editText.setSelectionRange(editText.value.length, editText.value.length); }
+    document.body.classList.add('has-detail');
+    paintSel();
+    // Beside the list the row keeps the focus after a click, so Space still ticks it; Enter goes into the text.
+    if (docked()) { if (keyed) { editText.focus(); editText.setSelectionRange(editText.value.length, editText.value.length); } }
     else $('editClose').focus({ preventScroll: true }); // on the phone the keyboard waits for a tap in the text
   }
   /* The skill a task trains (2026-11-04). The icon next to "Task" shows it; a tap unfolds a grid of
@@ -2564,6 +2696,7 @@
     const s = TASK_SKILLS.includes(it.skill) ? it.skill : 'woodcutting';
     const img = $('editSkill').querySelector('img');
     img.src = 'icons/skills/' + s + '.png';
+    $('editSkillName').textContent = SKILL[s];
     $('editSkill').setAttribute('aria-label', 'Trains ' + SKILL[s] + '. Change');
     for (const b of skillGrid.children) b.setAttribute('aria-checked', String(b.dataset.skill === s));
     if (!keepOpen) { skillGrid.hidden = true; $('editSkill').setAttribute('aria-expanded', 'false'); }
@@ -2629,7 +2762,26 @@
     const head = m ? body.slice(0, m.index) : body;
     return cleanText(head + ' · ' + date + (m && m[2] ? ' ' + m[2] + ':' + m[3] : '') + (mark ? mark[0] : ''));
   }
+  // The day the task is due, from its text: a tap opens the phone's own picker; cleared, the day goes.
+  function paintDue(it) {
+    const p = nameParts(it);
+    const d = p.due ? dueLabel(p.due) : null;
+    $('editDueVal').textContent = d ? d.words + (p.time ? ' ' + p.time : '') : 'No date';
+    $('editDue').className = 'prop' + (d ? d.state.replace(' ', ' is-') : ' off');
+    $('editDate').value = p.due || '';
+  }
+  $('editDate').addEventListener('change', () => {
+    saveEditText();
+    const it = items[editId];
+    if (!it) return;
+    const v = $('editDate').value;
+    const mark = it.text.match(INTAKE_MARK);
+    if (!v && it.repeat) { paintDue(it); return; } // a repeat needs its day
+    const text = v ? withDate(it.text, v) : cleanText((mark ? it.text.slice(0, mark.index) : it.text).replace(DUE, '') + (mark ? mark[0] : ''));
+    if (text && text !== it.text) repWrite(Object.assign({}, it, { text }));
+  });
   function paintRepeat(it) {
+    paintDue(it);
     const r = it.repeat || null;
     const bins = !!r && r.every === 'bins';
     $('editRepeat').hidden = bins;
@@ -2694,7 +2846,7 @@
       const g = !lvl && LEVELS.includes(it.energyGuess) ? it.energyGuess : null;
       if (lvl) return { html: battSvg(lvl) + LNAME[lvl], off: false, say: LNAME[lvl] };
       if (g) return { html: battSvg(g) + LNAME[g] + '?', off: false, guess: true, say: 'a guess, ' + LNAME[g] };
-      return { html: 'Energy', off: true, say: 'not set' };
+      return { html: 'Not set', off: true, say: 'not set' };
     }
     const every = it.repeat ? it.repeat.every : '';
     return { html: REP_NAME[every] || 'Once', off: !every, fixed: every === 'bins' };
@@ -2702,23 +2854,23 @@
   function paintChips(pulse) {
     const it = editId && items[editId];
     if (!it) return;
-    const head = { place: 'Place', energy: 'Energy', repeat: 'Repeat' };
+    const head = { place: 'List', energy: 'Energy', repeat: 'Repeat' };
     $('chipRow').innerHTML = ['place', 'energy', 'repeat'].map((k) => {
       const v = chipVal(k, it);
-      return '<button type="button" class="chip' + (v.off ? ' off' : '') + (v.guess ? ' guess' : '') + (v.fixed ? ' fixed' : '') + '" data-k="' + k + '"' +
+      return '<button type="button" class="chip' + (v.off ? ' off' : '') + (v.guess ? ' guess' : '') + (v.fixed ? ' fixed' : '') + '" data-k="' + k + '" data-head="' + head[k] + '" aria-expanded="' + (chipOpen === k) + '"' +
         ' aria-label="' + head[k] + ': ' + (v.say || v.html.replace(/<[^>]+>/g, '')) + (v.fixed ? '' : '. Tap to change, or swipe sideways') + '"' + (v.fixed ? ' aria-disabled="true"' : '') + '>' +
         '<span class="val"><span>' + v.html + '</span></span></button>';
     }).join('') +
       // OFF weekFlag: the chip shows only for a task that came in flagged, so the flag can still come off.
       (!OFF.has('weekFlag') || it.week === true || (editFrom && editFrom.week)
-        ? '<button type="button" class="chip' + (it.week === true ? ' week-on' : ' off') + '" data-k="week" aria-pressed="' + (it.week === true) + '">This week</button>' : '');
+        ? '<button type="button" class="chip' + (it.week === true ? ' week-on' : ' off') + '" data-k="week" data-head="Flag" aria-pressed="' + (it.week === true) + '">This week</button>' : '');
   }
   function chipBox(k) { return $('editChips').querySelector('.chip-opts[data-k="' + k + '"]'); }
   function openChip(k) {
     const it = items[editId];
     if (!it || (k === 'repeat' && it.repeat && it.repeat.every === 'bins')) return;
     chipOpen = k;
-    $('chipRow').hidden = true;
+    paintChips();
     for (const o of $('editChips').querySelectorAll('.chip-opts')) o.hidden = o.dataset.k !== k;
     const box = chipBox(k);
     const btns = Array.from(box.querySelectorAll('button'));
@@ -2731,15 +2883,12 @@
     const k = chipOpen;
     chipOpen = null;
     for (const o of $('editChips').querySelectorAll('.chip-opts')) o.hidden = true;
-    $('chipRow').hidden = false;
     paintChips(pulse);
-    if (!M.reduced) Array.from($('chipRow').children).forEach((c, i) => play(c, [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { delay: i * 22, fill: 'backwards' }));
     const c = $('chipRow').querySelector('[data-k="' + (pulse || k || 'place') + '"]');
     if (c) c.focus({ preventScroll: true });
   }
   // A pick inside an open chip: the bar's own handler has run (it is on the button); then fold back.
   $('editChips').addEventListener('click', (e) => {
-    if (e.target.closest('.opt-back')) { closeChip(); return; }
     const b = e.target.closest('.chip-opts .seg button');
     if (b && chipOpen) { const k = chipOpen; tap(); setTimeout(() => { if (chipOpen === k) closeChip(k); }, M.reduced ? 0 : 140); }
   });
@@ -2811,7 +2960,7 @@
     const c = e.target.closest('.chip');
     if (!c || chipSwiped) { chipSwiped = false; return; }
     if (c.dataset.k === 'week') { $('editWeek').click(); tap(); paintChips('week'); $('chipRow').querySelector('[data-k="week"]').focus({ preventScroll: true }); return; }
-    openChip(c.dataset.k);
+    if (chipOpen === c.dataset.k) closeChip(); else openChip(c.dataset.k);
   });
   $('chipRow').addEventListener('keydown', (e) => {
     const c = e.target.closest('.chip');
@@ -2855,8 +3004,8 @@
     if (it && t && isIntake(it) && !INTAKE_MARK.test(t)) t = cleanText(t + ' [intake]') || t;
     if (it && t && t !== it.text) upsert(Object.assign({}, it, { text: t }));
   }
-  function closeEdit(after) {
-    if (editId === null) return; // already closing
+  // Saves the open task and tells Tidy and the lessons what changed. Returns where it was.
+  function settleEdit() {
     saveEditText();
     editText.blur();
     editId = null;
@@ -2870,18 +3019,28 @@
       tidyLater(edited.id, edited.text, true);
     }
     if (edited && edited.section !== from.section) teachMove(edited.id);
+    return from;
+  }
+  function closeEdit(after) {
+    if (editId === null) return; // already closing
+    const from = settleEdit();
+    document.body.classList.remove('has-detail');
+    paintSel();
     // Focus goes back to the row it opened from. A task that ended up in another section says
     // where it went, once, however many times the section was changed.
     closeSheet($('edit'), () => {
       if (typeof after === 'function') { after(); return; }
-      const it = from && items[from.id];
-      if (!it || it.done || it.section === from.section) return;
-      if (from.section === 'today') tellMoved(it.id);
-      toast('Moved to ' + LABEL[it.section] + '.', () => {
-        const cur = items[from.id];
-        if (cur) upsert(Object.assign({}, cur, { section: from.section, pos: from.pos }));
-      }, from.id);
+      movedToast(from);
     });
+  }
+  function movedToast(from) {
+    const it = from && items[from.id];
+    if (!it || it.done || it.section === from.section) return;
+    if (from.section === 'today') tellMoved(it.id);
+    toast('Moved to ' + LABEL[it.section] + '.', () => {
+      const cur = items[from.id];
+      if (cur) upsert(Object.assign({}, cur, { section: from.section, pos: from.pos }));
+    }, from.id);
   }
   // The box is as tall as its text (two lines at least, CSS caps it), so a short task leaves no gap.
   function fitEdit() {
@@ -2898,7 +3057,13 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEdit(); }
   });
   $('editClose').addEventListener('click', closeEdit);
-  $('editSave').addEventListener('click', () => closeEdit()); // the text saves as it is typed; Save closes
+  // Done from the open task: it closes, then its row ticks as it does in the list.
+  $('editDone').addEventListener('click', () => {
+    if (editId === null) return;
+    const id = editId;
+    const go = () => { const row = byId(id); if (!row || !completeRow(row)) markDone(id); };
+    if (docked()) { const row = byId(id); saveEditText(); if (!row || !completeRow(row)) markDone(id); } else closeEdit(go);
+  });
   for (const b of document.querySelectorAll('#editSeg button, #editLane button')) {
     b.addEventListener('click', () => {
       const it = items[editId];
@@ -2920,6 +3085,7 @@
     editId = null;
     editFrom = null;
     const gone = items[id] && Object.assign({}, items[id]);
+    document.body.classList.remove('has-detail');
     remove(id); // written at the tap; the row collapses behind the leaving sheet
     closeSheet($('edit'));
     if (!gone) return;
@@ -4828,7 +4994,7 @@
   document.addEventListener('keydown', (e) => {
     // Ctrl/Cmd+Z is the toast's Undo, only while the toast shows and never in a field.
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key || '').toLowerCase() === 'z') {
-      if (!isField(e.target) && toastOn && undoFn && !modals.size) { e.preventDefault(); undo(); }
+      if (!isField(e.target) && toastOn && undoFn && !blocked()) { e.preventDefault(); undo(); }
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -4849,7 +5015,7 @@
       return;
     }
     const tag = (e.target.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || shown($('edit')) || shown($('card')) || shown($('apply')) || shown($('ask')) || shown($('pick')) || shown($('sort')) || shown($('sound')) || shown($('wait')) || shown($('waitList')) || shown($('answered')) || shown($('capture'))) return;
+    if (tag === 'input' || tag === 'textarea' || (shown($('edit')) && blocks($('edit'))) || shown($('card')) || shown($('apply')) || shown($('ask')) || shown($('pick')) || shown($('sort')) || shown($('sound')) || shown($('wait')) || shown($('waitList')) || shown($('answered')) || shown($('capture'))) return;
     if (menuOn) {
       const bs = Array.from(menu.querySelectorAll('button.sec'));
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {

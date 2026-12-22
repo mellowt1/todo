@@ -86,7 +86,7 @@ for (const [name, viewport, scheme] of [['fold-phone', { width: 390, height: 844
   await page.waitForSelector('.row[data-id="soonnear0001"]');
   await page.waitForTimeout(500);
   const shut = await order(page);
-  check(JSON.stringify(shut) === JSON.stringify(['label:This week1 left', 'repweek00001', 'label:Dated', 'soonnear0001', 'soonhair0001', 'label:No date', 'soonplain001', 'soonplain002', 'label:3 repeats']),
+  check(JSON.stringify(shut) === JSON.stringify(['label:This week1 left', 'repweek00001', 'label:Dated2', 'soonnear0001', 'soonhair0001', 'label:No date2', 'soonplain001', 'soonplain002', 'label:3 repeats']),
     name + ': Soon ends with one shut "3 repeats" line, a flagged repeat stays in This week ' + JSON.stringify(shut));
   check(await page.getAttribute('.rep-fold', 'aria-expanded') === 'false', name + ': the fold says it is shut');
   await page.screenshot({ path: file(name + '-shut') });

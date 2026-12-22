@@ -25,7 +25,17 @@
         "i-battery": "battery",
         "i-chev-right": "chev-right",
         "i-chev-left": "chev-left",
-        "i-flag": "flag"
+        "i-flag": "flag",
+        "i-moon": "moon",
+        "i-list": "list",
+        "i-send": "arrow-up",
+        "i-gym": "dumbbell",
+        "i-clean": "cleaning",
+        "i-bins": "bins",
+        "i-wait": "hourglass",
+        "i-bell": "bell",
+        "i-people": "people",
+        "i-book": "book"
       }
     }
   ],

@@ -11,13 +11,13 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="To-do">
-<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FCFCFD" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0D0E10" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
-<link rel="preload" href="fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/hanken.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="app.css">
 </head>
 <body class="view-list">
@@ -46,6 +46,16 @@
   <symbol id="i-chev-right" data-k="chev-right" viewBox="0 0 24 24"><path d="M9 5.5L15.5 12l-6.5 6.5"/></symbol>
   <symbol id="i-chev-left" data-k="chev-left" viewBox="0 0 24 24"><path d="M15 5.5L8.5 12l6.5 6.5"/></symbol>
   <symbol id="i-flag" data-k="flag" viewBox="0 0 24 24"><path d="M8 20.5V5.5M8 6h10.5l-2.5 4 2.5 4H8M5.5 20.5h5"/></symbol>
+  <symbol id="i-moon" data-k="moon" viewBox="0 0 24 24"><path d="M21 13A8 8 0 0 1 11 3a8 8 0 1 0 10 10z"/></symbol>
+  <symbol id="i-list" data-k="list" viewBox="0 0 24 24"><path d="M7.5 6h13M7.5 12h13M7.5 18h13"/><circle cx="3.75" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="3.75" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="3.75" cy="18" r="1.3" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-send" data-k="arrow-up" viewBox="0 0 24 24"><path d="M12 20.5V7M6 12.5l6-6 6 6"/></symbol>
+  <symbol id="i-gym" data-k="dumbbell" viewBox="0 0 24 24"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></symbol>
+  <symbol id="i-clean" data-k="cleaning" viewBox="0 0 24 24"><path d="M13.425 2.95l-2.375 8.55M6.775 11.5h9.5l1.425 8.075H5.35zM9.625 15.3v4.275M13.425 15.3v4.275M18.175 3.425l.475 1.425 1.425 .475-1.425 .475-.475 1.425-.475-1.425-1.425-.475 1.425-.475zM5.825 4.85l.38 1.045 1.045 .38-1.045 .38-.38 1.045-.38-1.045-1.045-.38 1.045-.38z"/></symbol>
+  <symbol id="i-bins" data-k="bins" viewBox="0 0 24 24"><path d="M4.5 6h15M10 6V3.5h4V6M6.5 6l1 10.5h9l1-10.5"/><circle cx="9" cy="19" r="1.3"/><circle cx="15" cy="19" r="1.3"/></symbol>
+  <symbol id="i-wait" data-k="hourglass" viewBox="0 0 24 24"><path d="M7 3.5h10M7 20.5h10M8 3.5c0 5 8 4.5 8 8.5s-8 3.5-8 8.5M16 3.5c0 5-8 4.5-8 8.5s8 3.5 8 8.5"/></symbol>
+  <symbol id="i-bell" data-k="bell" viewBox="0 0 24 24"><path d="M6 14.5V9.5a6 6 0 0 1 12 0v5l1.5 2h-15zM10 19h4"/></symbol>
+  <symbol id="i-people" data-k="people" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.25"/><path d="M3 19.5a6 6 0 0 1 12 0"/><circle cx="16.5" cy="9.5" r="2.5"/><path d="M16 14a4.75 4.75 0 0 1 5 5.5"/></symbol>
+  <symbol id="i-book" data-k="book" viewBox="0 0 24 24"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3h11.5v13H7A2 2 0 0 0 5 18zM5 18a2 2 0 0 0 2 2h11v-4"/></symbol>
   <!-- kit:end -->
 </svg>
 
@@ -53,10 +63,10 @@
 <input id="fileIn" type="file" accept="image/*,application/pdf" multiple hidden tabindex="-1" aria-hidden="true">
 
 <nav class="sidebar" aria-label="Sections">
-  <div class="brand">To-do</div>
-  <button class="nav-item" data-section="today"><span>Today</span><span class="count"></span></button>
-  <button class="nav-item" data-section="soon"><span>Soon</span><span class="count"></span></button>
-  <button class="nav-item" data-section="someday"><span>Someday</span><span class="count"></span></button>
+  <button id="addDesk" class="add-desk desk-only"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-plus"/></svg><span>Add a task</span><kbd aria-hidden="true">N</kbd></button>
+  <button class="nav-item" data-section="today"><i class="tab-dot" aria-hidden="true"></i><span>Today</span><span class="count"></span></button>
+  <button class="nav-item" data-section="soon"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-calendar"/></svg><span>Soon</span><span class="count"></span></button>
+  <button class="nav-item" data-section="someday"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-moon"/></svg><span>Someday</span><span class="count"></span></button>
   <div class="nav-head meta">Lanes</div>
   <button class="nav-item nav-lane" data-section="build"><span>Build</span><span class="count"></span></button>
   <button class="nav-item nav-lane" data-section="fun"><span>Fun</span><span class="count"></span></button>
@@ -71,15 +81,14 @@
       <div class="title-row">
         <h1 id="title">Today</h1>
         <p id="dateLine" class="date-line" hidden></p>
+        <div id="progress" class="progress list-only" hidden>
+          <svg class="pring" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" data-art><circle cx="10" cy="10" r="7"/><circle id="progressFill" cx="10" cy="10" r="7" pathLength="1"/></svg>
+          <span id="progressText"></span><span id="progressXp" class="sr-only"></span>
+        </div>
         <!-- Music (app.js, Music): the sheet with the playlists for each level; green when the level on has one. -->
         <button id="musicBtn" class="icon-btn music-btn list-only" aria-label="Music"><svg class="ic" width="24" height="24" aria-hidden="true"><use href="#i-music"/></svg></button>
         <button id="historyBtn" class="icon-btn phone-only list-only" aria-label="Done history"><svg class="ic" width="24" height="24" aria-hidden="true"><use href="#i-clock"/></svg></button>
         <button id="closeDone" class="text-btn phone-only done-only">Close</button>
-      </div>
-      <div id="progress" class="progress list-only" hidden>
-        <span id="progressText" class="meta"></span>
-        <span class="pbar" aria-hidden="true"><span id="progressFill"></span></span>
-        <span id="progressXp" class="meta"></span>
       </div>
       <!-- The Energy dial (app.js, Energy): the hub holds the level for every app. Today only. -->
       <div id="energy" class="energy list-only" hidden>
@@ -143,9 +152,6 @@
       </div></div>
     </header>
 
-    <!-- PC: the add field. A click, or N, turns it into the box to type in. -->
-    <button id="addDesk" class="add-desk desk-only list-only"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-plus"/></svg><span>Add task</span><kbd aria-hidden="true">N</kbd></button>
-
     <div id="inlineSlot" class="inline-slot"><div class="inline-clip">
       <div id="inlineAdd" class="inline-add" hidden>
         <span class="circle-static" aria-hidden="true"></span>
@@ -160,6 +166,8 @@
     <button id="archivedBtn" class="archived-btn done-only" hidden></button>
 
     <ul id="list" class="list" aria-labelledby="title"></ul>
+    <!-- What was ticked off today, under Today's list (app.js renderDoneToday). -->
+    <section id="doneToday" class="dtoday list-only" aria-label="Done today" hidden></section>
 
     <div id="empty" class="empty" hidden>
       <svg class="ic ic-glyph" width="40" height="40" aria-hidden="true"><use href="#i-glyph"/></svg>
@@ -179,14 +187,13 @@
   </div>
 </main>
 
-<button id="fab" class="fab phone-only list-only"><span>Add task</span><span class="add-plus"><svg class="ic ic-2" width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg></span></button>
-
-<nav id="switcher" class="seg seg4 switcher phone-only list-only" aria-label="Sections">
-  <button data-section="today">Today</button>
-  <button data-section="soon">Soon<span class="scount" aria-hidden="true"></span></button>
-  <button data-section="someday">Someday<span class="scount" aria-hidden="true"></span></button>
-  <button data-section="lanes">Lanes<span class="scount" aria-hidden="true"></span></button>
+<nav id="switcher" class="tabs phone-only list-only" aria-label="Sections">
+  <button data-section="today"><i class="tab-dot" aria-hidden="true"></i>Today</button>
+  <button data-section="soon"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-calendar"/></svg><span>Soon<span class="scount sr-only"></span></span></button>
+  <button data-section="someday"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-moon"/></svg><span>Someday<span class="scount sr-only"></span></span></button>
+  <button data-section="lanes"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-list"/></svg><span>Lanes<span class="scount sr-only"></span></span></button>
 </nav>
+<button id="fab" class="fab phone-only list-only" aria-label="Add a task"><svg class="ic ic-2" width="24" height="24" aria-hidden="true"><use href="#i-plus"/></svg></button>
 
 <div id="toast" class="toast" hidden>
   <span id="toastText"></span>
@@ -197,19 +204,23 @@
   <div class="scrim" data-close></div>
   <div class="sheet capture-sheet" role="dialog" aria-label="New task">
     <div class="grabber"></div>
-    <div class="sheet-head">
-      <h2 id="capLabel" class="sheet-title">Adds to Today</h2>
-      <button id="capDone" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button>
-    </div>
+    <h2 id="capLabel" class="sr-only">Adds to Today</h2>
     <div class="sheet-body">
       <ul id="capAdded" class="cap-added"></ul>
       <div class="cap-row">
-        <span class="circle-static" aria-hidden="true"></span>
-        <input id="capInput" type="text" placeholder="New task" maxlength="500" autocomplete="off" autocapitalize="sentences" aria-labelledby="capLabel">
-        <button id="capClip" class="icon-btn clip" aria-label="Read a letter or PDF"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-clip"/></svg></button>
+        <input id="capInput" type="text" placeholder="New task" maxlength="500" autocomplete="off" autocapitalize="sentences" enterkeyhint="send" aria-labelledby="capLabel">
+        <button id="capDone" class="sheet-x" aria-label="Close"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
     </div>
-    <div class="sheet-foot"><button id="capAdd" class="sheet-primary" disabled>Add</button></div>
+    <!-- Optional settings (app.js, Add settings): the list, a day, a repeat. A tap on the list or the repeat shows its choices on the line above. -->
+    <div id="capOpts" class="cap-opts" role="radiogroup" hidden></div>
+    <div class="cap-tools">
+      <button id="capPlace" type="button" class="cap-chip" aria-expanded="false" aria-controls="capOpts"></button>
+      <label id="capDateChip" class="cap-chip"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-calendar"/></svg><span id="capDateVal">Date</span><input id="capDate" type="date" aria-label="Date"></label>
+      <button id="capRepeat" type="button" class="cap-chip" aria-expanded="false" aria-controls="capOpts"></button>
+      <button id="capClip" class="icon-btn clip" aria-label="Read a letter or PDF"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-clip"/></svg></button>
+      <button id="capAdd" class="cap-send" aria-label="Add task" disabled><svg class="ic ic-2" width="20" height="20" aria-hidden="true"><use href="#i-send"/></svg></button>
+    </div>
   </div>
 </div>
 
@@ -218,17 +229,17 @@
   <div class="sheet edit-sheet" role="dialog" aria-label="Edit task">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <div class="head-task"><h2 id="editHead" class="sheet-title">Edit task</h2><button id="editSkill" class="skill-pick" type="button" aria-expanded="false" aria-controls="skillGrid"><img src="icons/skills/woodcutting.png" alt="" width="18" height="18"></button></div>
-      <span class="head-btns"><button id="editStart" class="text-btn timer-btn">Start timer</button><button id="editClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></span>
+      <h2 id="editHead" class="sr-only">Edit task</h2>
+      <button id="editClose" class="edit-back" aria-label="Close"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-chev-left"/></svg><span id="editBack">Today</span><svg class="ic x" width="20" height="20" aria-hidden="true"><use href="#i-close"/></svg></button>
+      <span class="head-btns"><button id="editStart" class="text-btn timer-btn">Start timer</button><button id="editDelete" class="sheet-x" aria-label="Delete task"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-trash"/></svg></button></span>
     </div>
     <div class="sheet-body">
-    <div id="skillGrid" class="skill-grid" role="radiogroup" aria-label="Skill it trains" hidden></div>
-    <textarea id="editText" rows="2" maxlength="500" autocapitalize="sentences" aria-labelledby="editHead"></textarea>
-    <!-- Edit in one line (app.js, Edit chips): place, energy, repeat and this week as chips. A tap opens
-         only that chip's choices in the same line, a pick folds it back; a sideways swipe steps a chip. -->
+    <textarea id="editText" rows="1" maxlength="500" autocapitalize="sentences" aria-labelledby="editHead"></textarea>
+    <!-- The settings, one line each (app.js, Edit chips). A tap opens that line's choices under it, a pick
+         folds them; a sideways swipe steps a line. -->
     <div id="editChips" class="chipline">
       <div id="chipRow" class="chips" role="group" aria-label="Settings"></div>
-      <div class="chip-opts" data-k="place" hidden><button type="button" class="opt-back" aria-label="Back to the settings"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
+      <div class="chip-opts" data-k="place" hidden>
         <div id="editSeg" class="seg" role="radiogroup" aria-label="Section">
           <button role="radio" data-section="today">Today</button>
           <button role="radio" data-section="soon">Soon</button>
@@ -240,14 +251,14 @@
           <button role="radio" data-section="others">Others</button>
         </div>
       </div>
-      <div class="chip-opts" data-k="energy" hidden><button type="button" class="opt-back" aria-label="Back to the settings"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
+      <div class="chip-opts" data-k="energy" hidden>
         <div id="editEnergy" class="seg energy-seg" role="radiogroup" aria-label="Energy it takes" aria-describedby="editEnergyNote">
           <button role="radio" aria-checked="false" data-level="wired"></button>
           <button role="radio" aria-checked="false" data-level="normal"></button>
           <button role="radio" aria-checked="false" data-level="drained"></button>
         </div>
       </div>
-      <div class="chip-opts" data-k="repeat" hidden><button type="button" class="opt-back" aria-label="Back to the settings"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-chev-left"/></svg></button>
+      <div class="chip-opts" data-k="repeat" hidden>
         <div id="editRepeat" class="seg seg4" role="radiogroup" aria-label="Repeat">
           <button role="radio" data-every="">Once</button>
           <button role="radio" data-every="week">Weekly</button>
@@ -255,6 +266,10 @@
           <button role="radio" data-every="month">Monthly</button>
         </div>
       </div>
+      <label id="editDue" class="prop" data-head="Due"><span id="editDueVal"></span><input id="editDate" type="date" aria-label="Due date"></label>
+      <button id="editSkill" class="prop" type="button" data-head="Skill" aria-expanded="false" aria-controls="skillGrid"><img src="icons/skills/woodcutting.png" alt="" width="18" height="18"><span id="editSkillName"></span></button>
+      <div id="skillGrid" class="skill-grid" role="radiogroup" aria-label="Skill it trains" hidden></div>
+      <div id="editSource" class="prop" data-head="From" hidden></div>
     </div>
     <label class="week-row" hidden><span class="week-words">This week</span><input id="editWeek" type="checkbox" role="switch" class="switch"></label>
     <p id="editEnergyNote" class="meta energy-note" hidden>A guess. Tap to confirm.</p>
@@ -271,7 +286,7 @@
     <button id="editWait" class="wait-open"><span>Sent, now waiting</span><span class="card-open"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-chev-right"/></svg></span></button>
     <button id="editApply" class="apply-open" hidden><span>Prepare on the PC</span><span class="card-open">Open<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-chev-right"/></svg></span></button>
     </div>
-    <div class="sheet-foot edit-foot"><button id="editDelete" class="danger-btn"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button><button id="editSave" class="sheet-primary">Save</button></div>
+    <div class="sheet-foot edit-foot"><button id="editDone" class="sheet-primary">Mark done</button></div>
   </div>
 </div>
 

@@ -82,5 +82,5 @@ GitHub Pages plus one Cloudflare Worker and one KV namespace, free tier only. Th
 * Shortcut and Notes mirror: retired immediately once Odysseus reads the new list.
 * Tombstones: 90 days. Private code: 16 characters.
 
-* Accent colour: indigo since 2026-12-07 (sage green before). Look since 2026-12-22: shadcn/ui tokens and component shapes as plain CSS in `app/app.css`, no React and no build step, so the app opens from its cache at once.
+* Look since 2026-12-22 (design D "Line"): a dense, quiet list in Hanken Grotesk, ink on near-black or near-white, plain CSS in `app/app.css`, no React and no build step, so the app opens from its cache at once. Colour only says how a task stands, on its ring and its date: red late, amber today, dashed for weeks without a date, green done. Phone: a tab bar with Add in the middle, the open task is a full page. PC: a sidebar, a framed list, the open task docked beside it.
 * Design lives in the Claude Design canvas https://claude.ai/artifact/3zVN5pUVb5cmudBuPvD6sj. No Figma file for this project (Paul's call).
