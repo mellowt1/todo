@@ -268,7 +268,7 @@ await step('two devices posting at the same moment both land (serialised writes)
   await postOps(d.items.filter((i) => i.text.startsWith('Race ')).map((i) => ({ op: 'delete', item: { id: i.id, updatedAt: Date.now() } })));
 });
 
-await step('delete asks once, then removes (tombstone on server)', async () => {
+await step('delete is one tap, Undo brings it back, then removes', async () => {
   await page.click('#fab');
   await page.keyboard.type('Temporary task to delete');
   await page.keyboard.press('Enter');
@@ -276,15 +276,20 @@ await step('delete asks once, then removes (tombstone on server)', async () => {
   await page.waitForSelector('#capture', { state: 'hidden' });
   await row(page, 'Temporary task to delete').locator('.text').click();
   await page.click('#editDelete');
-  await page.waitForSelector('#confirm:not([hidden])');
-  assert.equal(await page.textContent('#confirmText'), 'Delete this task? It will not go to Done.');
-  await shot(page, 'phone-delete-confirm-light');
-  await page.click('#confirmDelete');
+  await until(async () => !(await openTexts(page)).includes('Temporary task to delete'), 3000, 'row gone');
+  assert.equal(await page.textContent('#toastText'), 'Deleted.');
+  await page.waitForTimeout(1500); // long enough for the delete to reach the server first
+  await page.click('#toastUndo');
+  await until(async () => (await openTexts(page)).includes('Temporary task to delete'), 3000, 'row back');
+  await page.waitForTimeout(1800);
+  const back = (await (await fetch(`${API}/api/todo/${vars.TODO_CODE}`)).json()).items;
+  assert.ok(back.some((i) => i.text === 'Temporary task to delete' && !i.done), 'Undo did not reach the server');
+  await row(page, 'Temporary task to delete').locator('.text').click();
+  await page.click('#editDelete');
   await until(async () => !(await openTexts(page)).includes('Temporary task to delete'), 3000, 'row gone');
   await page.waitForTimeout(1800);
-  const exp = await (await fetch(`${API}/api/admin/todo/export`, { headers: { Authorization: 'Bearer ' + vars.ADMIN_TOKEN } })).json();
-  assert.ok(!Object.values(exp.items).some((i) => i.text === 'Temporary task to delete'));
-  assert.ok(Object.keys(exp.tombs).length >= 1);
+  const left = (await (await fetch(`${API}/api/todo/${vars.TODO_CODE}`)).json()).items;
+  assert.ok(!left.some((i) => i.text === 'Temporary task to delete'), 'still on the server');
 });
 
 await step('done history grouped by day, reopen with toast', async () => {

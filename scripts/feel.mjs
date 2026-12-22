@@ -248,7 +248,7 @@ function kit() {
     if (type === 'touchstart') __touchstarts.push({ on: this === document ? 'document' : this === window ? 'window' : this.id || this.nodeName, passive: !!(o && typeof o === 'object' && o.passive) });
     return addListener.call(this, type, fn, o);
   };
-  // A colour as the page computes it, e.g. __color('var(--accent-soft)').
+  // A colour as the page computes it, e.g. __color('var(--primary-soft)').
   window.__color = (v) => {
     const p = document.createElement('span');
     p.style.color = v;
@@ -998,24 +998,6 @@ for (const motion of ['no-preference', 'reduce']) {
     scrimFades(outF, 'desktop edit');
   });
 
-  await test('A2 the confirm dialog fades in and out, centred on every frame', motion, async (open) => {
-    const [id] = await seed([['Maybe delete me']]);
-    const desk = await open({ desktop: true });
-    await desk.click(`.row[data-id="${id}"] .text`);
-    await desk.waitForSelector('#edit:not([hidden])');
-    await desk.waitForTimeout(300);
-    for (const [how, act] of [['Escape', () => desk.keyboard.press('Escape')], ['Cancel', () => desk.click('#confirmCancel')]]) {
-      const inF = await overlay(desk, '#confirm', '#confirm .dialog', () => desk.click('#editDelete'), 400);
-      assert.ok(inF.some((f) => f.open && f.op < 0.95), 'the confirm did not fade in');
-      const outF = await overlay(desk, '#confirm', '#confirm .dialog', act, 400);
-      assert.ok(fading(outF).length, how + ': the confirm did not fade out');
-      assert.ok(!outF[outF.length - 1].open, how + ': the confirm closed');
-      const off = [...inF, ...outF].filter((f) => f.open && (Math.abs(f.dx) > 2 || Math.abs(f.dy) > 2));
-      assert.deepEqual(off.slice(0, 3).map((f) => `${f.t}ms ${f.dx.toFixed(1)},${f.dy.toFixed(1)}`), [], how + ': the confirm left the centre');
-      assert.ok(!(await desk.isHidden('#edit')), how + ': the edit sheet stays open');
-    }
-  });
-
   await test('A2 the menu grows from its anchor corner and fades out, below and above the row', motion, async (open, motion) => {
     const ids = await seed(Array.from({ length: 14 }, (_, i) => ['Row ' + (i + 1)]));
     const desk = await open({ desktop: true });
@@ -1053,7 +1035,7 @@ for (const motion of ['no-preference', 'reduce']) {
       const circle = row.querySelector('.circle');
       const ic = circle.querySelector('.ic');
       const probe = document.createElement('span');
-      probe.style.color = 'var(--secondary)';
+      probe.style.color = 'var(--muted-foreground)';
       document.body.append(probe);
       const secondary = getComputedStyle(probe).color;
       probe.remove();
@@ -1316,7 +1298,7 @@ for (const motion of ['no-preference', 'reduce']) {
     assert.equal(f, 'Done three', 'focus after reopening');
   });
 
-  await test('X1 delete through the confirm by keyboard: focus lands on the next row', motion, async (open) => {
+  await test('X1 delete by keyboard: focus lands on the next row', motion, async (open) => {
     const ids = await seed([['Row A'], ['Delete me'], ['Row C']]);
     const desk = await open({ desktop: true });
     await desk.evaluate((id) => __row(id).focus(), ids[1]);
@@ -1324,10 +1306,6 @@ for (const motion of ['no-preference', 'reduce']) {
     await desk.waitForSelector('#edit:not([hidden])');
     await desk.waitForTimeout(300);
     await desk.focus('#editDelete');
-    await desk.keyboard.press('Enter');
-    await desk.waitForSelector('#confirm:not([hidden])');
-    await desk.waitForTimeout(250);
-    await desk.focus('#confirmDelete');
     await desk.keyboard.press('Enter');
     await gone(desk, [ids[1]]);
     await desk.waitForTimeout(500);
@@ -1351,7 +1329,7 @@ for (const motion of ['no-preference', 'reduce']) {
     assert.equal(await desk.evaluate(() => __focusText()), 'Row C', 'focus after the moved task left');
   });
 
-  await test('M1 write at tap: capture Done and confirm Delete write their op before the sheet leaves', motion, async (open) => {
+  await test('M1 write at tap: capture Done and Delete write their op before the sheet leaves', motion, async (open) => {
     const [a, b] = await seed([['Delete on the phone'], ['Delete on the desk']]);
     const page = await open();
     await page.click('#fab');
@@ -1365,19 +1343,13 @@ for (const motion of ['no-preference', 'reduce']) {
     assert.ok(added, 'the new task was not queued at the Done tap');
     await serverHas((i) => i.text === 'Typed then Done', 'added on server');
 
-    const confirmDelete = async (p) => {
-      await p.click('#editDelete');
-      await p.waitForSelector('#confirm:not([hidden])');
-      await p.waitForTimeout(250);
-    };
     const queuedAtTap = (p, id) => p.evaluate((id) => {
-      document.getElementById('confirmDelete').click();
+      document.getElementById('editDelete').click();
       return __queue().some((o) => o.op === 'delete' && o.item.id === id);
     }, id);
     await page.evaluate((id) => __tap(id, '.text'), a);
     await page.waitForSelector('#edit:not([hidden])');
     await page.waitForTimeout(300);
-    await confirmDelete(page);
     assert.ok(await queuedAtTap(page, a), 'phone: the delete was not queued at the tap');
 
     const desk = await open({ desktop: true });
@@ -1385,7 +1357,6 @@ for (const motion of ['no-preference', 'reduce']) {
     await desk.keyboard.press('Enter');
     await desk.waitForSelector('#edit:not([hidden])');
     await desk.waitForTimeout(300);
-    await confirmDelete(desk);
     assert.ok(await queuedAtTap(desk, b), 'desktop: the delete was not queued at the tap');
     await until(async () => !(await getList()).some((i) => i.id === a || i.id === b), 8000, 'deletes on server');
   });
@@ -1394,13 +1365,12 @@ for (const motion of ['no-preference', 'reduce']) {
   const modalState = (page) => page.evaluate(() => ({
     edit: document.querySelector('#edit .sheet').getAttribute('aria-modal'),
     capture: document.querySelector('#capture .sheet').getAttribute('aria-modal'),
-    confirm: document.querySelector('#confirm .dialog').getAttribute('aria-modal'),
     inert: Object.fromEntries(['.sidebar', 'main', '#fab', '#switcher', '#toast', '#edit'].map((s) => { const el = document.querySelector(s); return [s, !!el.inert || el.hasAttribute('inert')]; })),
   }));
   const behind = { '.sidebar': true, main: true, '#fab': true, '#switcher': true, '#toast': true, '#edit': false };
   const none = { '.sidebar': false, main: false, '#fab': false, '#switcher': false, '#toast': false, '#edit': false };
 
-  await test('X2 desktop: the edit sheet and the confirm are modal, Tab stays in, focus goes back', motion, async (open) => {
+  await test('X2 desktop: the edit sheet is modal, Tab stays in, focus goes back', motion, async (open) => {
     const ids = await seed([['Row A'], ['Edit me'], ['Row C']]);
     const desk = await open({ desktop: true });
     // Where 8 Tabs land that is outside sel (the page itself counts as inside: focus left for the browser).
@@ -1425,20 +1395,6 @@ for (const motion of ['no-preference', 'reduce']) {
     assert.equal(s.edit, 'true', 'edit sheet aria-modal');
     assert.deepEqual(s.inert, behind, 'inert behind the edit sheet');
     assert.deepEqual(await tabOut('#edit'), [], 'Tab left the edit sheet for');
-
-    await desk.focus('#editDelete');
-    await desk.keyboard.press('Enter');
-    await desk.waitForSelector('#confirm:not([hidden])');
-    await desk.waitForTimeout(250);
-    s = await modalState(desk);
-    assert.equal(s.confirm, 'true', 'confirm aria-modal');
-    assert.ok(s.inert['#edit'], 'the edit sheet is not inert under the confirm');
-    assert.deepEqual(await tabOut('#confirm'), [], 'Tab left the confirm for');
-    await desk.keyboard.press('Escape');
-    await desk.waitForSelector('#confirm', { state: 'hidden' });
-    await desk.waitForTimeout(100);
-    assert.equal(await desk.evaluate(() => document.activeElement.id), 'editDelete', 'focus after the confirm closed');
-    assert.ok(!(await modalState(desk)).inert['#edit'], 'the edit sheet stayed inert after the confirm closed');
 
     await desk.keyboard.press('Escape');
     await desk.waitForSelector('#edit', { state: 'hidden' });
@@ -1537,7 +1493,7 @@ for (const motion of ['no-preference', 'reduce']) {
       const cs = getComputedStyle(sd);
       return { armed: r.classList.contains('armed'), bg: cs.backgroundColor, fg: cs.color, scale: __tr(sd.querySelector('.ic')).s, trans: cs.transitionProperty + ' ' + cs.transitionDuration };
     }, ids[0]);
-    const c = await page.evaluate(() => ({ soft: __color('var(--accent-soft)'), text: __color('var(--accent-text)'), accent: __color('var(--accent)'), on: __color('var(--on-accent)') }));
+    const c = await page.evaluate(() => ({ soft: __color('var(--primary-soft)'), text: __color('var(--primary-text)'), accent: __color('var(--primary)'), on: __color('var(--primary-foreground)') }));
     const t = await touch(page, ENGINE);
     await t.drag(page.locator(`.row[data-id="${ids[0]}"]`), Math.round(w * 0.3), { end: false });
     await page.waitForTimeout(250);
@@ -1623,7 +1579,7 @@ for (const motion of ['no-preference', 'reduce']) {
       const d = document.querySelector(`.drow[data-id="${id}"]`);
       const head = d.previousElementSibling;
       const h0 = d.getBoundingClientRect().height, hh0 = head.getBoundingClientRect().height;
-      const text = __color('var(--text)');
+      const text = __color('var(--foreground)');
       const stop = __frames(() => {
         if (!d.isConnected) return { gone: true };
         const ch = getComputedStyle(d.querySelector('.dcheck'));
@@ -1917,7 +1873,7 @@ for (const motion of ['no-preference', 'reduce']) {
     assert.ok(await page.isHidden('#capture'), 'sliding off the FAB still opened the sheet');
 
     // A still finger lights the row after about 90ms; a move or a lift clears it.
-    const surface = await page.evaluate(() => { const p = document.createElement('span'); p.style.background = 'var(--surface)'; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; });
+    const surface = await page.evaluate(() => { const p = document.createElement('span'); p.style.background = 'var(--muted)'; document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; });
     const t = await touch(page, ENGINE);
     const tb = await page.locator(`.row[data-id="${ids[0]}"] .text`).boundingBox();
     const cx = tb.x + tb.width / 2, cy = tb.y + tb.height / 2;
@@ -2499,7 +2455,7 @@ for (const motion of ['no-preference', 'reduce']) {
       const cs = getComputedStyle(bs[1]);
       return { l: row.classList.contains('swipe-l'), h: b.map((x) => x.height), top: hit(b[1].left + b[1].width / 2, r.top + 1.5), bottom: hit(b[1].left + b[1].width / 2, r.bottom - 1.5),
         gap: hit((b[0].right + b[1].left) / 2, r.top + r.height / 2), gap2: hit((b[1].right + b[2].left) / 2, r.top + r.height / 2),
-        size: cs.fontSize, bg: cs.backgroundColor, surface: __color('var(--surface)'), x: b[1].left + b[1].width / 2, y: r.top + 2 };
+        size: cs.fontSize, bg: cs.backgroundColor, surface: __color('var(--muted)'), x: b[1].left + b[1].width / 2, y: r.top + 2 };
     }, ids[0]);
     assert.ok(chips.l, 'the row did not reveal');
     assert.deepEqual(chips.h, [36, 36, 36], 'chip height');
@@ -2579,9 +2535,9 @@ for (const motion of ['no-preference', 'reduce']) {
       const rule = [...document.styleSheets[0].cssRules].find((r) => r.selectorText === '::placeholder');
       const input = document.getElementById('capInput');
       const cs = getComputedStyle(input, '::placeholder');
-      return { rule: rule ? rule.style.color + '|' + rule.style.opacity : null, color: cs.color, opacity: cs.opacity, own: getComputedStyle(input).color, secondary: __color('var(--secondary)') };
+      return { rule: rule ? rule.style.color + '|' + rule.style.opacity : null, color: cs.color, opacity: cs.opacity, own: getComputedStyle(input).color, secondary: __color('var(--muted-foreground)') };
     });
-    assert.equal(ph.rule, 'var(--secondary)|1', 'no ::placeholder rule');
+    assert.equal(ph.rule, 'var(--muted-foreground)|1', 'no ::placeholder rule');
     if (ph.color === ph.own && ph.own !== ph.secondary) part(ENGINE + ' does not compute ::placeholder styles');
     else assert.deepEqual([ph.color, ph.opacity], [ph.secondary, '1'], 'placeholder');
 
@@ -2652,7 +2608,7 @@ for (const motion of ['no-preference', 'reduce']) {
     const desk = await open({ desktop: true });
     const done = async (id) => { const q = await desk.evaluate(() => __queue()); const o = q.filter((o) => o.item.id === id).pop(); return o ? o.item.done : (await getList()).find((i) => i.id === id).done; };
     const hint = await desk.evaluate(() => { const p = document.querySelector('.kbd-hint'); const cs = getComputedStyle(p); return { text: p.textContent, h: p.getBoundingClientRect().height - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom), lh: parseFloat(cs.fontSize) * 1.35, w: p.clientWidth }; });
-    assert.ok(/ · Ctrl Z undo/.test(hint.text) && / · M move/.test(hint.text), 'hint: ' + hint.text);
+    assert.ok(/Ctrl Z undo/.test(hint.text) && /M move/.test(hint.text), 'hint: ' + hint.text);
     assert.ok(hint.h < hint.lh * 1.5, 'the hint wraps at ' + hint.w + 'px: ' + hint.h + 'px tall');
     assert.ok(!/—/.test(hint.text), 'an em dash in the hint');
 
@@ -2758,7 +2714,7 @@ for (const motion of ['no-preference', 'reduce']) {
       __tap(id);
       await new Promise((r) => setTimeout(r, 1500));
       const glyph = getComputedStyle(empty.querySelector('.ic-glyph')).color;
-      return { fr: stop(), glyph, p: getComputedStyle(empty.querySelector('p')).color, green: __color('var(--accent-text)'), secondary: __color('var(--secondary)') };
+      return { fr: stop(), glyph, p: getComputedStyle(empty.querySelector('p')).color, green: __color('var(--primary-text)'), secondary: __color('var(--muted-foreground)') };
     }, ids[0]);
     const last = r.fr[r.fr.length - 1];
     assert.equal(last.text, 'All done for today.');
@@ -2774,7 +2730,7 @@ for (const motion of ['no-preference', 'reduce']) {
     await postOps([{ op: 'upsert', item: { id: q.id, text: q.text, section: q.section, done: true, doneAt: y.getTime() + 1000, pos: q.pos, updatedAt: Date.now() } }]); // not ahead, so the next reset still wins
     await page.evaluate(() => __poll());
     await until(async () => (await page.textContent('#empty p')) === 'Nothing for today.', 4000, 'the plain empty text');
-    const g = await page.evaluate(() => getComputedStyle(document.querySelector('#empty .ic-glyph')).color === __color('var(--secondary)'));
+    const g = await page.evaluate(() => getComputedStyle(document.querySelector('#empty .ic-glyph')).color === __color('var(--muted-foreground)'));
     assert.ok(g, 'the glyph stayed green');
     assert.equal((await getList()).filter((i) => i.done).length, 3, 'done count');
   });
@@ -2815,7 +2771,7 @@ for (const motion of ['no-preference', 'reduce']) {
     await page.reload();
     await page.waitForSelector('#list .row:not(.skeleton)');
     const fr = await page.evaluate(async (id) => {
-      const soft = __color('var(--accent-soft)');
+      const soft = __color('var(--primary-soft)');
       const stop = __frames(() => {
         const r = __row(id);
         if (!r) return { gone: true };
@@ -2903,7 +2859,7 @@ for (const motion of ['no-preference', 'reduce']) {
     const t0 = Date.now();
     const ids = await seed([['Hover row'], ['Done one', 'today', { done: true, doneAt: t0 - 60000 }], ['Done two', 'today', { done: true, doneAt: t0 - 120000 }]]);
     const desk = await open({ desktop: true });
-    assert.equal(await desk.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--hover').trim()), 'rgba(127, 127, 127, 0.08)');
+    assert.equal(await desk.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()), 'rgba(127, 127, 127, 0.08)');
     // Hover in: the colour is there at once. Out: it fades.
     const hoverFade = async (sel, want) => {
       await desk.hover(sel);
@@ -2920,8 +2876,8 @@ for (const motion of ['no-preference', 'reduce']) {
       const out = await desk.evaluate((sel) => getComputedStyle(document.querySelector(sel)).transitionDuration, sel);
       assert.ok(/0\.14s/.test(out), sel + ' rest duration ' + out);
     };
-    await hoverFade('.nav-item[data-section="soon"]', 'var(--hover)');
-    await hoverFade(`.row[data-id="${ids[0]}"] .row-inner`, 'var(--surface)');
+    await hoverFade('.nav-item[data-section="soon"]', 'var(--accent)');
+    await hoverFade(`.row[data-id="${ids[0]}"] .row-inner`, 'var(--muted)');
     await desk.click('.nav-item[data-section="done"]');
     await desk.waitForSelector('.drow');
     await desk.waitForTimeout(400);
@@ -2935,7 +2891,7 @@ for (const motion of ['no-preference', 'reduce']) {
     assert.equal(d.cursor, 'pointer');
     assert.ok(Math.abs(d.check - d.head) < 0.5, 'the done check moved off the header line: ' + JSON.stringify(d));
     assert.ok(Math.abs(d.check - d.card - 12) < 0.5 && Math.abs(d.card - d.col) < 0.5, 'the hover card is not 12px round the check: ' + JSON.stringify(d));
-    await hoverFade(`.drow[data-id="${ids[1]}"]`, 'var(--surface)');
+    await hoverFade(`.drow[data-id="${ids[1]}"]`, 'var(--muted)');
   });
 
   await test('C7 the Done check is the desktop circle size (22px, 14px tick); the phone keeps 24px', motion, async (open) => {

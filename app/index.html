@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="To-do">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0A0A0A" media="(prefers-color-scheme: dark)">
 <meta name="color-scheme" content="light dark">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -62,24 +62,24 @@
   <button class="nav-item nav-lane" data-section="fun"><span>Fun</span><span class="count"></span></button>
   <button class="nav-item nav-lane" data-section="others"><span>Others</span><span class="count"></span></button>
   <div class="nav-sep" role="separator"></div>
-  <button class="nav-item nav-done" data-section="done"><svg class="ic" width="18" height="18"><use href="#i-clock"/></svg><span>Done</span></button>
+  <button class="nav-item nav-done" data-section="done"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-clock"/></svg><span>Done</span></button>
 </nav>
 
 <main class="main">
   <div class="col">
     <header class="top">
-      <p id="dateLine" class="date-line" hidden></p>
       <div class="title-row">
         <h1 id="title">Today</h1>
+        <p id="dateLine" class="date-line" hidden></p>
         <!-- Music (app.js, Music): the sheet with the playlists for each level; green when the level on has one. -->
-        <button id="musicBtn" class="icon-btn music-btn list-only" aria-label="Music"><svg class="ic" width="24" height="24"><use href="#i-music"/></svg></button>
-        <button id="historyBtn" class="icon-btn phone-only list-only" aria-label="Done history"><svg class="ic" width="24" height="24"><use href="#i-clock"/></svg></button>
+        <button id="musicBtn" class="icon-btn music-btn list-only" aria-label="Music"><svg class="ic" width="24" height="24" aria-hidden="true"><use href="#i-music"/></svg></button>
+        <button id="historyBtn" class="icon-btn phone-only list-only" aria-label="Done history"><svg class="ic" width="24" height="24" aria-hidden="true"><use href="#i-clock"/></svg></button>
         <button id="closeDone" class="text-btn phone-only done-only">Close</button>
-        <button id="addDesk" class="add-desk desk-only list-only" aria-label="Add task"><svg class="ic ic-2" width="20" height="20"><use href="#i-plus"/></svg></button>
       </div>
       <div id="progress" class="progress list-only" hidden>
         <span id="progressText" class="meta"></span>
         <span class="pbar" aria-hidden="true"><span id="progressFill"></span></span>
+        <span id="progressXp" class="meta"></span>
       </div>
       <!-- The Energy dial (app.js, Energy): the hub holds the level for every app. Today only. -->
       <div id="energy" class="energy list-only" hidden>
@@ -103,7 +103,7 @@
       </div>
       <!-- "Music for this?" under the timer (app.js, Soundtrack): the hub's offer, gone after Play or Not now. -->
       <div id="runOffer" class="run-offer list-only" hidden>
-        <a id="offerLink" class="offer-link" href="#"><span class="play-disc" aria-hidden="true"><svg class="ic" width="16" height="16"><use href="#i-play"/></svg></span><span class="offer-words"><b id="offerTitle"></b></span></a>
+        <a id="offerLink" class="offer-link" href="#"><span class="play-disc" aria-hidden="true"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg></span><span class="offer-words"><b id="offerTitle"></b></span></a>
         <button id="offerNot" class="run-btn offer-not" aria-label="Not now"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-close"/></svg></button>
       </div>
       <!-- Archive (app.js, Archive): a task passed on 5 times, decided in place. Today only. -->
@@ -130,7 +130,7 @@
       <!-- Waiting on (app.js, Waiting): Soon only. -->
       <button id="waitLine" class="wait-line list-only" hidden></button>
       <div id="pillSlot" class="slot"><div class="slot-clip">
-        <div id="pill" class="pill" hidden><svg class="ic" width="16" height="16"><use href="#i-offline"/></svg><span></span></div>
+        <div id="pill" class="pill" hidden><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-offline"/></svg><span></span></div>
       </div></div>
       <div id="bannerSlot" class="slot"><div class="slot-clip">
         <div id="banner" class="banner" hidden>
@@ -139,9 +139,12 @@
         </div>
       </div></div>
       <div id="readSlot" class="slot"><div class="slot-clip">
-        <div id="reading" class="pill reading" hidden><svg class="ic spin" width="16" height="16"><use href="#i-sync"/></svg><span></span></div>
+        <div id="reading" class="pill reading" hidden><svg class="ic spin" width="16" height="16" aria-hidden="true"><use href="#i-sync"/></svg><span></span></div>
       </div></div>
     </header>
+
+    <!-- PC: the add field. A click, or N, turns it into the box to type in. -->
+    <button id="addDesk" class="add-desk desk-only list-only"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-plus"/></svg><span>Add task</span><kbd aria-hidden="true">N</kbd></button>
 
     <div id="inlineSlot" class="inline-slot"><div class="inline-clip">
       <div id="inlineAdd" class="inline-add" hidden>
@@ -149,7 +152,7 @@
         <label for="inlineInput" class="sr-only">New task</label>
         <input id="inlineInput" type="text" placeholder="New task" maxlength="500" autocomplete="off" autocapitalize="sentences">
         <span class="meta">Enter to add</span>
-        <button id="inlineClip" class="icon-btn clip" aria-label="Read a letter or PDF" title="Read a letter or PDF"><svg class="ic" width="20" height="20"><use href="#i-clip"/></svg></button>
+        <button id="inlineClip" class="icon-btn clip" aria-label="Read a letter or PDF" title="Read a letter or PDF"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-clip"/></svg></button>
       </div>
     </div></div>
 
@@ -159,7 +162,7 @@
     <ul id="list" class="list" aria-labelledby="title"></ul>
 
     <div id="empty" class="empty" hidden>
-      <svg class="ic ic-glyph" width="40" height="40"><use href="#i-glyph"/></svg>
+      <svg class="ic ic-glyph" width="40" height="40" aria-hidden="true"><use href="#i-glyph"/></svg>
       <p></p>
       <div id="rewards" class="rewards" hidden></div>
     </div>
@@ -167,16 +170,16 @@
     <div id="install" class="install" hidden>
       <div class="install-body">
         <div class="install-title">Add To-do to your Home Screen</div>
-        <div class="install-text">Tap Share <span class="nowrap"><span class="glyph"><svg class="ic" width="18" height="18"><use href="#i-share"/></svg></span>,</span> then Add to Home Screen <span class="nowrap"><span class="glyph"><svg class="ic" width="18" height="18"><use href="#i-addbox"/></svg></span>.</span></div>
+        <div class="install-text">Tap Share <span class="nowrap"><span class="glyph"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-share"/></svg></span>,</span> then Add to Home Screen <span class="nowrap"><span class="glyph"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-addbox"/></svg></span>.</span></div>
       </div>
-      <button id="installClose" class="icon-btn install-close" aria-label="Dismiss"><svg class="ic" width="20" height="20"><use href="#i-close"/></svg></button>
+      <button id="installClose" class="icon-btn install-close" aria-label="Dismiss"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
 
-    <p class="kbd-hint desk-only list-only">N new task · 1 2 3 sections · 4 lanes · Space done · Enter edit · M move · Ctrl Z undo</p>
+    <p class="kbd-hint desk-only list-only"><span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> sections</span> <span><kbd>4</kbd> lanes</span> <span><kbd>Space</kbd> done</span> <span><kbd>Enter</kbd> edit</span> <span><kbd>M</kbd> move</span> <span><kbd>Ctrl Z</kbd> undo</span></p>
   </div>
 </main>
 
-<button id="fab" class="fab phone-only list-only" aria-label="Add task"><svg class="ic ic-2" width="26" height="26"><use href="#i-plus"/></svg></button>
+<button id="fab" class="fab phone-only list-only"><span>Add task</span><span class="add-plus"><svg class="ic ic-2" width="22" height="22" aria-hidden="true"><use href="#i-plus"/></svg></span></button>
 
 <nav id="switcher" class="seg seg4 switcher phone-only list-only" aria-label="Sections">
   <button data-section="today">Today</button>
@@ -203,7 +206,7 @@
       <div class="cap-row">
         <span class="circle-static" aria-hidden="true"></span>
         <input id="capInput" type="text" placeholder="New task" maxlength="500" autocomplete="off" autocapitalize="sentences" aria-labelledby="capLabel">
-        <button id="capClip" class="icon-btn clip" aria-label="Read a letter or PDF"><svg class="ic" width="22" height="22"><use href="#i-clip"/></svg></button>
+        <button id="capClip" class="icon-btn clip" aria-label="Read a letter or PDF"><svg class="ic" width="22" height="22" aria-hidden="true"><use href="#i-clip"/></svg></button>
       </div>
     </div>
     <div class="sheet-foot"><button id="capAdd" class="sheet-primary" disabled>Add</button></div>
@@ -215,7 +218,7 @@
   <div class="sheet edit-sheet" role="dialog" aria-label="Edit task">
     <div class="grabber"></div>
     <div class="sheet-head">
-      <div class="head-task"><h2 id="editHead" class="sheet-title">Edit task</h2><button id="editSkill" class="skill-pick" type="button" aria-expanded="false" aria-controls="skillGrid"><img alt="" width="18" height="18"></button></div>
+      <div class="head-task"><h2 id="editHead" class="sheet-title">Edit task</h2><button id="editSkill" class="skill-pick" type="button" aria-expanded="false" aria-controls="skillGrid"><img src="icons/skills/woodcutting.png" alt="" width="18" height="18"></button></div>
       <span class="head-btns"><button id="editStart" class="text-btn timer-btn">Start timer</button><button id="editClose" class="sheet-x" aria-label="Close"><svg class="ic" aria-hidden="true"><use href="#i-close"/></svg></button></span>
     </div>
     <div class="sheet-body">
@@ -267,10 +270,8 @@
     </div>
     <button id="editWait" class="wait-open"><span>Sent, now waiting</span><span class="card-open"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-chev-right"/></svg></span></button>
     <button id="editApply" class="apply-open" hidden><span>Prepare on the PC</span><span class="card-open">Open<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-chev-right"/></svg></span></button>
-    <div class="grow"></div>
-    <button id="editDelete" class="danger-btn"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-trash"/></svg>Delete task</button>
     </div>
-    <div class="sheet-foot"><button id="editSave" class="sheet-primary">Save</button></div>
+    <div class="sheet-foot edit-foot"><button id="editDelete" class="danger-btn"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-trash"/></svg>Delete</button><button id="editSave" class="sheet-primary">Save</button></div>
   </div>
 </div>
 
@@ -363,7 +364,7 @@
     <div class="sheet-body">
     <div id="sortStage" class="stage" tabindex="0" aria-label="Sort by energy. Swipe or use the arrow keys: left Wired, up Normal, right Drained.">
       <span class="hint left" data-dir="left"></span><span class="hint up" data-dir="up"></span><span class="hint right" data-dir="right"></span>
-      <div id="sortDone" class="stack-done" hidden><span class="done-disc" aria-hidden="true"><svg class="ic ic-2" width="28" height="28"><use href="#i-check"/></svg></span><b>All sorted</b></div>
+      <div id="sortDone" class="stack-done" hidden><span class="done-disc" aria-hidden="true"><svg class="ic ic-2" width="28" height="28" aria-hidden="true"><use href="#i-check"/></svg></span><b>All sorted</b></div>
     </div>
     <div class="stack-foot"><span class="meta"><span id="sortLeft" class="roll"></span> left</span><button id="sortUndo" class="text-btn" disabled>Undo</button></div>
     <div class="stack-btns" id="sortBtns"><button data-dir="left">Wired</button><button data-dir="up">Normal</button><button data-dir="right">Drained</button></div>
@@ -454,7 +455,7 @@
     <div class="sheet-body">
     <div id="waitStage" class="stage" tabindex="0" aria-label="Waiting on. Swipe or use the arrow keys: right They answered, left Snooze 3 days.">
       <span class="hint left" data-dir="left">← Snooze</span><span class="hint right" data-dir="right">They answered →</span>
-      <div id="waitDone" class="stack-done" hidden><span class="done-disc" aria-hidden="true"><svg class="ic ic-2" width="28" height="28"><use href="#i-check"/></svg></span><b id="waitDoneText">Nothing to chase</b></div>
+      <div id="waitDone" class="stack-done" hidden><span class="done-disc" aria-hidden="true"><svg class="ic ic-2" width="28" height="28" aria-hidden="true"><use href="#i-check"/></svg></span><b id="waitDoneText">Nothing to chase</b></div>
     </div>
     <div class="stack-foot"><span class="meta"><span id="waitLeft" class="roll"></span> left</span><button id="waitUndo" class="text-btn" disabled>Undo</button></div>
     <div class="stack-btns two" id="waitBtns"><button data-dir="left">Snooze 3 days</button><button data-dir="right">They answered</button></div>
@@ -477,17 +478,6 @@
       <button id="ansStill" class="pick-again"></button>
     </div>
     <div class="sheet-foot"><button id="ansYes" class="sheet-primary">Yes, done waiting</button></div>
-  </div>
-</div>
-
-<div id="confirm" class="dialog-wrap" hidden>
-  <div class="scrim"></div>
-  <div class="dialog" role="alertdialog" aria-labelledby="confirmText">
-    <p id="confirmText">Delete this task? It will not go to Done.</p>
-    <div class="dialog-actions">
-      <button id="confirmCancel">Cancel</button>
-      <button id="confirmDelete" class="danger">Delete</button>
-    </div>
   </div>
 </div>
 

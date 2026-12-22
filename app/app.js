@@ -248,7 +248,7 @@
    * ADAPT per app: APP, the storage KEY's prefix, hub() (the hub base URL the app already uses),
    * code() (the code the app already has, or '' when it has none), who() ('' except Kitchen).
    * Here: below the code check, so a phone without a code counts nothing. Counted: a tab (setSection),
-   * a sheet or the confirm Paul opened (modal), the move menu, the desktop add field, Soon's folds. */
+   * a sheet Paul opened (modal), the move menu, the desktop add field, Soon's folds. */
   const Views = (() => {
     const APP = 'todo';                        // todo | morning | lift | kitchen | feeling | door
     const KEY = APP + '.views';                // apps on one origin share localStorage: keep the app in the key
@@ -900,7 +900,6 @@
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
   const DAYNAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const MONTHNAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const pad = (n) => String(n).padStart(2, '0');
   // A task Intake wrote ends in "[intake]". It shows as a small clip, not as the mark.
   const INTAKE_MARK = /\s*\[intake\]$/;
@@ -1039,6 +1038,39 @@
   }
   const skillSlot = (it) => { const ps = paysAt(it); return '<span class="tskill" title="' + paysTitle(ps) + '">' + skillImg(ps[0].skill) + '</span>'; };
   // withSkill false: the caller puts the skill in a column of its own (Done rows).
+  /* Where a task came from, when Paul did not type it here (2026-12-22). The hub's jobs give their
+   * tasks ids of their own shape, so it is read from the id, the link and the marks already on the
+   * task; nothing new is stored. A task with a plain id shows no source.
+   *   clean, gym, bins + date    worker/src/cleaning.js, gym.js, repeat.js
+   *   10 letters + pk            Parked on Morning (morning.js)
+   *   24 hex                     a hub event: a vacancy, mail, a chase, the Network map, the Skills plan
+   *   24 + next, or [intake]     a letter (letters.js, intake.js) */
+  function sourceOf(it) {
+    const id = it.id;
+    if (isIntake(it) || /^[a-z0-9]{8,24}next$/.test(id)) return 'a letter';
+    if (/^clean\d{8}/.test(id)) return 'the cleaning rota';
+    if (/^gym\d{8}$/.test(id)) return 'Lift';
+    if (/^bins\d{8}$/.test(id)) return 'the bin calendar';
+    if (/^[a-z0-9]{10}pk$/.test(id)) return 'Morning';
+    if (!/^[0-9a-f]{24}$/.test(id)) return null;
+    if (it.waiting) return 'Waiting on';
+    const link = it.link || '';
+    if (link.startsWith(MORNING + 'network')) return 'the Network map';
+    if (link.startsWith(MORNING + 'skills')) return 'the Skills plan';
+    if (/^Apply: /.test(it.text)) return 'Defence digest';
+    return 'paul-hub';
+  }
+  function sourceHtml(it) {
+    const s = sourceOf(it);
+    return s ? '<span class="tsrc">From ' + s + '</span>' : '';
+  }
+  // Two weeks on Today with no date: it says so in the row, where a push would nag.
+  const SAT_DAYS = 14;
+  function satHtml(it) {
+    if (it.section !== 'today' || dueKey(it) || !it.pos) return '';
+    const n = Math.floor((now() - it.pos) / 864e5);
+    return n < SAT_DAYS ? '' : '<span class="tsat">Here ' + Math.floor(n / 7) + ' weeks</span>';
+  }
   function textHtml(it, withSkill = true) {
     const p = nameParts(it);
     const w = chaseOf(it);
@@ -1047,6 +1079,7 @@
     if (it.repeat && !it.done) meta += REPEAT_ICON;
     if (p.due) { const d = dueLabel(p.due); meta += '<span class="tdue' + (it.done ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + d.words + (p.time ? ' ' + p.time : '') + '</span>'; }
     else if (undatedAppt(it)) meta += '<span class="tdue nodate" title="An appointment: write its day in the task">No date yet</span>';
+    if (!it.done && !w) meta += sourceHtml(it) + satHtml(it);
     // The confirmed energy level, a small battery (a guess shows only in the edit sheet).
     if (withSkill && !it.done && !w && LEVELS.includes(it.energy)) meta += '<span class="tbatt" title="' + LNAME[it.energy] + ' energy">' + battSvg(it.energy, LNAME[it.energy] + ' energy') + '</span>';
     // One slot at the right: the skill the task pays most into (a letter's Defence, an Apply's Slayer).
@@ -1152,7 +1185,8 @@
     const xp = xpSum(doneSince(m).flatMap(paysAt));
     if (!$('progressN')) $('progressText').innerHTML = '<span id="progressN" class="roll"></span><span id="progressRest"></span>';
     rollTo($('progressN'), String(ticked));
-    $('progressRest').textContent = ' of ' + total + ' done' + (xp ? ' · ' + fmt(xp) + ' XP today' : '');
+    $('progressRest').textContent = ' of ' + total + ' done';
+    $('progressXp').textContent = xp ? fmt(xp) + ' XP' : '';
     $('progressFill').style.transform = 'scaleX(' + (ticked / total).toFixed(3) + ')';
   }
 
@@ -1183,7 +1217,7 @@
     }
     const max = Math.max(1, ...days.map((d) => d.n));
     const skills = bySkill(week);
-    el.innerHTML = '<div class="wk-head"><span>This week</span><span class="meta">' + week.length + (week.length === 1 ? ' task' : ' tasks') + ' · ' + fmt(xpSum(skills)) + ' XP</span></div>' +
+    el.innerHTML = '<div class="wk-head"><span>This week</span><span class="meta">' + week.length + (week.length === 1 ? ' task' : ' tasks') + ', ' + fmt(xpSum(skills)) + ' XP</span></div>' +
       '<div class="wk-bars" aria-hidden="true">' + days.map((d, i) => '<div class="wk-day' + (i === 6 ? ' now' : '') + '"><span class="wk-n">' + (d.n || '') + '</span><span class="wk-bar" data-h="' + (d.n / max).toFixed(3) + '"></span><span class="wk-l">' + d.label + '</span></div>').join('') + '</div>' +
       (skills.length ? '<div class="wk-skills">' + skills.map((s) => '<span>' + skillImg(s.skill) + SKILL[s.skill] + ' ' + fmt(s.xp) + '</span>').join('') + '</div>' : '');
     el.setAttribute('aria-label', 'This week: ' + week.length + ' tasks done, ' + fmt(xpSum(skills)) + ' XP');
@@ -1213,10 +1247,10 @@
     document.body.classList.toggle('view-list', view === 'list');
     $('title').textContent = view === 'done' ? 'Done' : LABEL[ui.section];
     document.title = view === 'done' ? 'Done' : 'To-do';
-    // Today's date above the title (kit v2), Today only.
+    // Today's date beside the title, Today only.
     const dl = $('dateLine');
     dl.hidden = !(view === 'list' && ui.section === 'today');
-    if (!dl.hidden) { const d = new Date(now()); dl.textContent = DAYNAME[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHNAME[d.getMonth()]; }
+    if (!dl.hidden) { const d = new Date(now()); dl.textContent = DAYNAME[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
     paintGone();
 
     for (const b of document.querySelectorAll('#switcher button')) {
@@ -1548,7 +1582,7 @@
   let undoFn = null;
   let undoId = null;
   const toastHeld = { pointer: false, focus: false }; // the timer waits while either is true
-  function toast(text, undo, id) {
+  function toast(text, undo, id, ms = TOAST_MS) {
     const tx = $('toastText');
     say(text);
     undoFn = undo;
@@ -1570,7 +1604,7 @@
     }
     toastOn = true;
     toastEl.classList.remove('leaving');
-    armToast(TOAST_MS);
+    armToast(ms);
   }
   function armToast(ms) {
     clearTimeout(toastTimer);
@@ -2123,7 +2157,7 @@
   });
 
   /* ---------- Sheets ---------- */
-  // The sheets and the confirm are modal: what is behind them goes inert, and focus goes
+  // The sheets are modal: what is behind them goes inert, and focus goes
   // back to the opener when they close (pass opener false on close to skip that).
   const modals = new Map(); // open wrap -> { el, id, key } of its opener
   // Whether the last thing Paul did was a key press, so a sheet knows how it was opened.
@@ -2132,7 +2166,7 @@
   document.addEventListener('pointerdown', () => { keyed = false; }, true);
   // self: the app opened it by itself (a forced list, a prompt after an add or a tick), so Views does not count it.
   function modal(open, wrap, opener, self) {
-    const box = wrap.querySelector('.sheet, .dialog');
+    const box = wrap.querySelector('.sheet');
     const back = open ? null : modals.get(wrap);
     if (open) {
       if (!self && !modals.has(wrap)) Views.view('sheet:' + wrap.id.toLowerCase()); // one already open is not counted again
@@ -2146,13 +2180,12 @@
     }
     const on = modals.size > 0;
     for (const el of [document.querySelector('.sidebar'), document.querySelector('main'), $('fab'), $('switcher'), toastEl]) el.inert = on;
-    $('edit').inert = modals.has($('confirm'));
     if (!back || opener === false) return;
     const a = document.activeElement;
     // A sheet a finger opened on the phone gives no focus back, or the add button or the row would
     // light up with a focus ring. Focus only goes back when it came from the keyboard.
     if (!back.key && wrap.classList.contains('sheet-wrap')) { if (a && wrap.contains(a)) a.blur(); return; }
-    if (a && a !== document.body && !a.closest('.sheet-wrap, .dialog-wrap')) return; // focus already went somewhere
+    if (a && a !== document.body && !a.closest('.sheet-wrap')) return; // focus already went somewhere
     // A row moved away from the edit sheet hands focus to the row that was next to it.
     const el = back.el && back.el !== document.body && back.el.isConnected ? back.el
       : (back.id && byId(back.id)) || (back.next && byId(back.next));
@@ -2879,47 +2912,20 @@
       paintEditSeg(b.dataset.section);
     });
   }
-  // The confirm fades in (app.css) and out.
-  const confirmWrap = $('confirm');
-  let confirmClosing = false;
-  function openConfirm() {
+  // One tap, and Undo in the toast brings it back whole (2026-12-22): no question first.
+  $('editDelete').addEventListener('click', () => {
     if (editId === null) return; // the edit sheet is already leaving
-    rest(confirmWrap.querySelector('.dialog'));
-    rest(confirmWrap.querySelector('.scrim'));
-    confirmClosing = false;
-    confirmWrap.hidden = false;
-    modal(true, confirmWrap, $('editDelete'));
-    $('confirmCancel').focus();
-  }
-  function closeConfirm(refocus = true) {
-    if (confirmWrap.hidden || confirmClosing) return;
-    confirmClosing = true;
-    modal(false, confirmWrap, refocus);
-    const dialog = confirmWrap.querySelector('.dialog');
-    const scrim = confirmWrap.querySelector('.scrim');
-    const fade = [{ opacity: 1 }, { opacity: 0 }];
-    leave(scrim, fade);
-    leave(dialog, fade).then((ok) => {
-      if (!ok) return;
-      confirmWrap.hidden = true;
-      confirmClosing = false;
-      rest(dialog);
-      rest(scrim);
-    });
-  }
-  $('editDelete').addEventListener('click', openConfirm);
-  $('confirmCancel').addEventListener('click', () => closeConfirm());
-  $('confirmDelete').addEventListener('click', () => {
-    if (confirmClosing || editId === null) return;
-    closeConfirm(false); // focus goes with the edit sheet to the row, then next to it once the row leaves
     const id = editId;
     clearTimeout(editTimer);
     editId = null;
     editFrom = null;
-    const gone = items[id];
-    if (gone && !gone.done && isIntake(gone)) report('intake', 'skipped', gone.text); // Claude made a task he didn't want
+    const gone = items[id] && Object.assign({}, items[id]);
     remove(id); // written at the tap; the row collapses behind the leaving sheet
     closeSheet($('edit'));
+    if (!gone) return;
+    toast('Deleted.', () => upsert(gone), id, TOAST_MS * 2); // twice as long: it is the only way back
+    // Claude made a task he didn't want: told once Undo is past, so taking it back teaches nothing.
+    if (!gone.done && isIntake(gone)) setTimeout(() => { if (!items[id]) report('intake', 'skipped', gone.text); }, TOAST_MS * 3);
   });
 
   /* ---------- Letter cards ----------
@@ -4827,7 +4833,6 @@
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') {
-      if (!confirmWrap.hidden) { closeConfirm(); return; }
       if (menuOn) { closeMenu(); return; }
       if (!$('edit').hidden) { closeEdit(); return; }
       if (!$('card').hidden) { closeCard(); return; }
@@ -4844,7 +4849,7 @@
       return;
     }
     const tag = (e.target.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || shown($('edit')) || shown($('card')) || shown($('apply')) || shown($('ask')) || shown($('pick')) || shown($('sort')) || shown($('sound')) || shown($('wait')) || shown($('waitList')) || shown($('answered')) || shown($('capture')) || (!confirmWrap.hidden && !confirmClosing)) return;
+    if (tag === 'input' || tag === 'textarea' || shown($('edit')) || shown($('card')) || shown($('apply')) || shown($('ask')) || shown($('pick')) || shown($('sort')) || shown($('sound')) || shown($('wait')) || shown($('waitList')) || shown($('answered')) || shown($('capture'))) return;
     if (menuOn) {
       const bs = Array.from(menu.querySelectorAll('button.sec'));
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
