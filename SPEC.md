@@ -40,8 +40,7 @@ Replace the iOS Notes to-do page with the simplest possible list: capture in one
 * Learning every time (same day): a move, an Undo or an edit of what Tidy gave (for 14 days, kept on the device) goes to the hub's lessons, and every Tidy call gets the corrections that share a word with the new line as examples; the Sunday rules still run on the same rows.
 * Return (Paul, 2026-10-21): a new task that starts with Return (or Retour, Terugbrengen, Devolver) and has no date once Tidy is done asks "When does it need to go back?" in a small sheet after the add sheet closes, filled with a week from today. No date leaves it as it is.
 * Done tasks are **kept forever** in a visible Done history, newest first, showing when each was done.
-* Delete is possible (from the task's edit view) but is not the normal path; done is. It runs at the tap, with Undo in the toast for 8 seconds (2026-12-22); there is no bulk delete, and one would ask first.
-* Text follows the phone's text size (rem, from the iPhone's body text). A task the hub made says where it came from under its name (`sourceOf` in `app/app.js`), and an undated task that has been on Today for two weeks says so.
+* Delete is possible (from the task's edit view) but is not the normal path; done is.
 
 ## Switched off (Paul, 2026-12-06: "hide from UI, keep data")
 Features he stopped using are hidden by one list at the top of `app/app.js` (`OFF`); nothing is deleted, the hub routes and data stay, and a name taken out of the list brings its feature back. Off: Desk (a question or message stays a task, as typed), the Dread meter (timer pill, Start timer, Start this one), Music (button, sheet, "Music for this?"), the Restless list ("restless:" is an ordinary task), Archive (the line on Today, the Archived ledger), letter cards and the paper clip (a letter's task opens the edit sheet), the Energy dial on Today with Give me one and Sort (a task's own level and Tidy's guess stay), the Skills gap in the Apply sheet, the This week action (flagged tasks still show; a flagged task can still be unflagged), and Someday and Fun while they hold no open task (one with a task always shows). Nothing switched off opens by itself. The checks of a switched-off feature say so and stop (`scripts/off.mjs`).
@@ -82,5 +81,5 @@ GitHub Pages plus one Cloudflare Worker and one KV namespace, free tier only. Th
 * Shortcut and Notes mirror: retired immediately once Odysseus reads the new list.
 * Tombstones: 90 days. Private code: 16 characters.
 
-* Look since 2026-12-22 (design F "Spines"): every list is on the screen, one open and the others closed to a spine with their next task and count; the PC stands them upright at the sides, the phone lays them above and below. Sea-grey and dark ink (deep teal in the dark), Familjen Grotesk, plain CSS in `app/app.css`, no React and no build step, so the app opens from its cache at once. A dash stands before each task: rust late, ochre today, broken when it has waited for weeks, a check when done. The open task is a full page on the phone and a panel beside the list on the PC.
+* Accent colour: Sage green, light `#3F7D5C`, dark `#7DBF98`.
 * Design lives in the Claude Design canvas https://claude.ai/artifact/3zVN5pUVb5cmudBuPvD6sj. No Figma file for this project (Paul's call).

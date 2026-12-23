@@ -268,7 +268,7 @@ await step('two devices posting at the same moment both land (serialised writes)
   await postOps(d.items.filter((i) => i.text.startsWith('Race ')).map((i) => ({ op: 'delete', item: { id: i.id, updatedAt: Date.now() } })));
 });
 
-await step('delete is one tap, Undo brings it back, then removes', async () => {
+await step('delete asks once, then removes (tombstone on server)', async () => {
   await page.click('#fab');
   await page.keyboard.type('Temporary task to delete');
   await page.keyboard.press('Enter');
@@ -276,20 +276,15 @@ await step('delete is one tap, Undo brings it back, then removes', async () => {
   await page.waitForSelector('#capture', { state: 'hidden' });
   await row(page, 'Temporary task to delete').locator('.text').click();
   await page.click('#editDelete');
-  await until(async () => !(await openTexts(page)).includes('Temporary task to delete'), 3000, 'row gone');
-  assert.equal(await page.textContent('#toastText'), 'Deleted.');
-  await page.waitForTimeout(1500); // long enough for the delete to reach the server first
-  await page.click('#toastUndo');
-  await until(async () => (await openTexts(page)).includes('Temporary task to delete'), 3000, 'row back');
-  await page.waitForTimeout(1800);
-  const back = (await (await fetch(`${API}/api/todo/${vars.TODO_CODE}`)).json()).items;
-  assert.ok(back.some((i) => i.text === 'Temporary task to delete' && !i.done), 'Undo did not reach the server');
-  await row(page, 'Temporary task to delete').locator('.text').click();
-  await page.click('#editDelete');
+  await page.waitForSelector('#confirm:not([hidden])');
+  assert.equal(await page.textContent('#confirmText'), 'Delete this task? It will not go to Done.');
+  await shot(page, 'phone-delete-confirm-light');
+  await page.click('#confirmDelete');
   await until(async () => !(await openTexts(page)).includes('Temporary task to delete'), 3000, 'row gone');
   await page.waitForTimeout(1800);
-  const left = (await (await fetch(`${API}/api/todo/${vars.TODO_CODE}`)).json()).items;
-  assert.ok(!left.some((i) => i.text === 'Temporary task to delete'), 'still on the server');
+  const exp = await (await fetch(`${API}/api/admin/todo/export`, { headers: { Authorization: 'Bearer ' + vars.ADMIN_TOKEN } })).json();
+  assert.ok(!Object.values(exp.items).some((i) => i.text === 'Temporary task to delete'));
+  assert.ok(Object.keys(exp.tombs).length >= 1);
 });
 
 await step('done history grouped by day, reopen with toast', async () => {
@@ -406,10 +401,10 @@ await ctx.close();
     await shot(p, 'phone-done-history-dark');
     await p.click('#closeDone');
     if (OFF.has('laneSomeday')) {
-      // Switched off (app.js OFF): Someday is empty now, so it has no spine. Build shows its empty state instead.
+      // Switched off (app.js OFF): Someday is empty now, so it is not a tab. Lanes shows its empty state instead.
       assert.ok(await p.isHidden('#switcher button[data-section="someday"]'));
-      await p.click('#switcher button[data-section="build"]');
-      await shot(p, 'phone-empty-build-dark');
+      await p.click('#switcher button[data-section="lanes"]');
+      await shot(p, 'phone-empty-lanes-dark');
     } else {
       await p.click('#switcher button[data-section="someday"]');
       await shot(p, 'phone-empty-someday-dark');

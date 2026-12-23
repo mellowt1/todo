@@ -28,7 +28,7 @@
   const PLACES = SECTIONS.concat(LANES); // everywhere a task can be
   const LABEL = { today: 'Today', soon: 'Soon', someday: 'Someday', done: 'Done', lanes: 'Lanes', build: 'Build', fun: 'Fun', others: 'Others' };
   // Where a new task lands: the section on screen, or the first lane on the Lanes tab.
-  const addTo = () => ui.section;
+  const addTo = () => (ui.section === 'lanes' ? LANES[0] : ui.section);
   // Fun and Someday, when OFF: gone from the tabs, the sidebar and every place picker while they
   // hold no open task. One with a task in it (Tidy may still put one there) shows, so a task is
   // never out of sight; so does the one on screen.
@@ -248,7 +248,7 @@
    * ADAPT per app: APP, the storage KEY's prefix, hub() (the hub base URL the app already uses),
    * code() (the code the app already has, or '' when it has none), who() ('' except Kitchen).
    * Here: below the code check, so a phone without a code counts nothing. Counted: a tab (setSection),
-   * a sheet Paul opened (modal), the move menu, the desktop add field, Soon's folds. */
+   * a sheet or the confirm Paul opened (modal), the move menu, the desktop add field, Soon's folds. */
   const Views = (() => {
     const APP = 'todo';                        // todo | morning | lift | kitchen | feeling | door
     const KEY = APP + '.views';                // apps on one origin share localStorage: keep the app in the key
@@ -282,7 +282,6 @@
 
   const KEY = 'todo.v1.' + code;
   const ui = Object.assign({ section: 'today', nudged: false, installOff: false }, store.get('todo.ui') || {});
-  if (ui.section === 'lanes') ui.section = 'build'; // the phone's old Lanes tab: each lane is its own list now
   const saveUi = () => store.set('todo.ui', ui);
   // Waiting on (the Waiting section below): the hub's list, read here early because Today's chase
   // rows draw from it (Phase 3).
@@ -421,6 +420,7 @@
   const tail = (it) => (folds(it) ? 2 : onCal(it) ? 1 : 0); // Soon's folds, last: calendar, then repeats
   const countIn = (section) => openIn(section).filter((it) => !tail(it)).length;
   function openIn(section) {
+    if (section === 'lanes') return LANES.flatMap((l) => openIn(l)); // grouped, lane by lane
     const rows = Object.values(items).filter((i) => !i.done && i.section === section);
     if (section === 'someday') return rows.sort((a, b) => b.pos - a.pos);
     const d = new Date(now());
@@ -451,19 +451,14 @@
   }
 
   /* ---------- Actions ---------- */
-  // set: what the add sheet chose (place, date, repeat); a place Paul chose is never moved by Tidy.
-  function addTask(text, set = {}) {
+  function addTask(text) {
     text = cleanText(text);
     if (!text) return;
     if (isRestless(text)) return addRestless(text);
     const id = newId();
     justAdded.add(id);
-    const today = ymd(new Date(now()));
-    const date = set.date || (set.repeat ? today : '');
-    if (date) text = withDate(text, date);
-    const section = set.place || (date > today && addTo() === 'today' ? 'soon' : addTo());
-    upsert(Object.assign({ id, text, section, done: false, doneAt: null, pos: now() }, set.repeat ? { repeat: { every: set.repeat, until: null } } : null));
-    tidyLater(id, text, false, set.place || date ? '' : ui.section).finally(() => wantsReturnDate(id));
+    upsert({ id, text, section: addTo(), done: false, doneAt: null, pos: now() });
+    tidyLater(id, text, false, ui.section).finally(() => wantsReturnDate(id));
     return id;
   }
 
@@ -557,7 +552,7 @@
       if (!d || !it || it.done || it.text !== typed) return;
       // Tidy also guesses the energy the task takes; it shows outlined until Paul confirms it.
       const guess = LEVELS.includes(d.energy) && !it.energy && !it.energyGuess ? { energyGuess: d.energy } : null;
-      const may = on === 'today' ? PLACES : [];
+      const may = on === 'today' ? PLACES : on === 'lanes' ? LANES : [];
       const was = it.appt === true;
       const appt = typeof d.appt === 'boolean' ? d.appt : was;
       const text = d.changed && d.text ? d.text : it.text;
@@ -905,6 +900,7 @@
   const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'June', 'July', 'Aug', 'Sept', 'Oct', 'Nov', 'Dec'];
   const DAYNAME = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MONTHNAME = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const pad = (n) => String(n).padStart(2, '0');
   // A task Intake wrote ends in "[intake]". It shows as a small clip, not as the mark.
   const INTAKE_MARK = /\s*\[intake\]$/;
@@ -1026,9 +1022,9 @@
     const t = new Date(d + 'T12:00:00');
     const today = new Date();
     const diff = Math.round((new Date(t.getFullYear(), t.getMonth(), t.getDate()) - new Date(today.getFullYear(), today.getMonth(), today.getDate())) / 86400000);
-    // A day within a week either way by its name ("Yesterday", "Thu"; a passed one is red), others by date.
-    const words = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff > -7 && diff < 7 ? DAYS[t.getDay()] : t.getDate() + ' ' + MONTHS[t.getMonth()];
-    return { words, state: diff < 0 ? ' late' : diff === 0 ? ' now' : '' }; // late red, today amber, later grey
+    // A passed day in the last week by its name ("Yesterday", "Thu"), older by its date.
+    const words = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : diff < 0 && diff > -7 ? DAYS[t.getDay()] : t.getDate() + ' ' + MONTHS[t.getMonth()];
+    return { words, state: diff < 0 ? ' late' : diff === 0 ? ' now' : '' }; // due now red with a dot, later grey
   }
   // A chase in Today (Phase 3): the task the hub made when a Waiting on item came due
   // (worker/src/waiting.js), with its item; null for any other task. Today only, so the Others
@@ -1043,58 +1039,14 @@
   }
   const skillSlot = (it) => { const ps = paysAt(it); return '<span class="tskill" title="' + paysTitle(ps) + '">' + skillImg(ps[0].skill) + '</span>'; };
   // withSkill false: the caller puts the skill in a column of its own (Done rows).
-  /* Where a task came from, when Paul did not type it here (2026-12-22). The hub's jobs give their
-   * tasks ids of their own shape, so it is read from the id, the link and the marks already on the
-   * task; nothing new is stored. A task with a plain id shows no source.
-   *   clean, gym, bins + date    worker/src/cleaning.js, gym.js, repeat.js
-   *   10 letters + pk            Parked on Morning (morning.js)
-   *   24 hex                     a hub event: a vacancy, mail, a chase, the Network map, the Skills plan
-   *   24 + next, or [intake]     a letter (letters.js, intake.js) */
-  function sourceOf(it) {
-    const id = it.id;
-    if (isIntake(it) || /^[a-z0-9]{8,24}next$/.test(id)) return 'a letter';
-    if (/^clean\d{8}/.test(id)) return 'the cleaning rota';
-    if (/^gym\d{8}$/.test(id)) return 'Lift';
-    if (/^bins\d{8}$/.test(id)) return 'the bin calendar';
-    if (/^[a-z0-9]{10}pk$/.test(id)) return 'Morning';
-    if (!/^[0-9a-f]{24}$/.test(id)) return null;
-    if (it.waiting) return 'Waiting on';
-    const link = it.link || '';
-    if (link.startsWith(MORNING + 'network')) return 'the Network map';
-    if (link.startsWith(MORNING + 'skills')) return 'the Skills plan';
-    if (/^Apply: /.test(it.text)) return 'Defence digest';
-    return 'paul-hub';
-  }
-  const SRC_ICON = { 'a letter': 'clip', 'the cleaning rota': 'clean', Lift: 'gym', 'the bin calendar': 'bins', Morning: 'bell', 'Waiting on': 'wait', 'the Network map': 'people', 'the Skills plan': 'book' };
-  // In the row a source is a small icon, with its words for a screen reader and on hover. One with no
-  // icon (a vacancy, mail) already shows its link; the open task says it in words.
-  function sourceHtml(it) {
-    const s = sourceOf(it);
-    if (!s) return '';
-    return '<span class="tsrc" title="From ' + s + '">' + (SRC_ICON[s] ? '<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-' + SRC_ICON[s] + '"/></svg>' : '') + '<span class="sr-only">From ' + s + '</span></span>';
-  }
-  // Two weeks on Today with no date: it says so in the row, where a push would nag.
-  const SAT_DAYS = 14;
-  const satDays = (it) => (it.section !== 'today' || dueKey(it) || !it.pos ? 0 : Math.floor((now() - it.pos) / 864e5));
-  function satHtml(it) {
-    const n = satDays(it);
-    return n < SAT_DAYS ? '' : '<span class="tsat"><span class="sr-only">Here </span>' + Math.floor(n / 7) + ' weeks</span>';
-  }
-  // How a task stands, drawn by its ring (app.css .circle): late, due today, or here for weeks.
-  function stateOf(it) {
-    const due = nameParts(it).due;
-    const s = due ? dueLabel(due).state.trim() : '';
-    return s === 'late' ? ' is-late' : s === 'now' ? ' is-now' : satDays(it) >= SAT_DAYS ? ' is-old' : '';
-  }
   function textHtml(it, withSkill = true) {
     const p = nameParts(it);
     const w = chaseOf(it);
     let meta = '';
     if (it.week === true && !it.done && it.section !== 'soon') meta += WEEK_ICON; // Soon has its group
     if (it.repeat && !it.done) meta += REPEAT_ICON;
-    if (p.due) { const d = dueLabel(p.due); meta += '<span class="tdue' + (it.done ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + (p.time && d.state === ' now' && !it.done ? '<span class="sr-only">Today </span>' + p.time : d.words + (p.time ? ' ' + p.time : '')) + '</span>'; }
+    if (p.due) { const d = dueLabel(p.due); meta += '<span class="tdue' + (it.done ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + d.words + (p.time ? ' ' + p.time : '') + '</span>'; }
     else if (undatedAppt(it)) meta += '<span class="tdue nodate" title="An appointment: write its day in the task">No date yet</span>';
-    if (!it.done && !w) meta += sourceHtml(it) + satHtml(it);
     // The confirmed energy level, a small battery (a guess shows only in the edit sheet).
     if (withSkill && !it.done && !w && LEVELS.includes(it.energy)) meta += '<span class="tbatt" title="' + LNAME[it.energy] + ' energy">' + battSvg(it.energy, LNAME[it.energy] + ' energy') + '</span>';
     // One slot at the right: the skill the task pays most into (a letter's Defence, an Apply's Slayer).
@@ -1141,7 +1093,7 @@
     const moves = SECTIONS.filter(placeShown).map((s) =>
       '<button data-move="' + s + '"' + (s === it.section ? ' aria-current="true" tabindex="-1"' : '') + '>' + LABEL[s] + '</button>').join('');
     const w = chaseOf(it);
-    return '<li class="row' + (enter ? ' enter' : '') + (w ? ' chase' : stateOf(it)) + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
+    return '<li class="row' + (enter ? ' enter' : '') + (w ? ' chase' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
       '<div class="swipe-done" aria-hidden="true"><svg class="ic ic-2" width="24" height="24"><use href="#i-check"/></svg></div>' +
       '<div class="swipe-move"><span class="move-group">' + moves + '</span></div>' +
       '<div class="row-inner">' +
@@ -1200,8 +1152,8 @@
     const xp = xpSum(doneSince(m).flatMap(paysAt));
     if (!$('progressN')) $('progressText').innerHTML = '<span id="progressN" class="roll"></span><span id="progressRest"></span>';
     rollTo($('progressN'), String(ticked));
-    $('progressRest').innerHTML = ' of ' + total + '<span class="sr-only"> done</span>';
-    $('progressXp').textContent = xp ? fmt(xp) + ' XP' : '';
+    $('progressRest').textContent = ' of ' + total + ' done' + (xp ? ' · ' + fmt(xp) + ' XP today' : '');
+    $('progressFill').style.transform = 'scaleX(' + (ticked / total).toFixed(3) + ')';
   }
 
   // Today cleared: what the day paid, skill by skill, with the level when the board has it.
@@ -1231,7 +1183,7 @@
     }
     const max = Math.max(1, ...days.map((d) => d.n));
     const skills = bySkill(week);
-    el.innerHTML = '<div class="wk-head"><span>This week</span><span class="meta">' + week.length + (week.length === 1 ? ' task' : ' tasks') + ', ' + fmt(xpSum(skills)) + ' XP</span></div>' +
+    el.innerHTML = '<div class="wk-head"><span>This week</span><span class="meta">' + week.length + (week.length === 1 ? ' task' : ' tasks') + ' · ' + fmt(xpSum(skills)) + ' XP</span></div>' +
       '<div class="wk-bars" aria-hidden="true">' + days.map((d, i) => '<div class="wk-day' + (i === 6 ? ' now' : '') + '"><span class="wk-n">' + (d.n || '') + '</span><span class="wk-bar" data-h="' + (d.n / max).toFixed(3) + '"></span><span class="wk-l">' + d.label + '</span></div>').join('') + '</div>' +
       (skills.length ? '<div class="wk-skills">' + skills.map((s) => '<span>' + skillImg(s.skill) + SKILL[s.skill] + ' ' + fmt(s.xp) + '</span>').join('') + '</div>' : '');
     el.setAttribute('aria-label', 'This week: ' + week.length + ' tasks done, ' + fmt(xpSum(skills)) + ' XP');
@@ -1250,7 +1202,6 @@
       const it = items[revealed.dataset.id];
       if (!it || it.done || view !== 'list' || it.section !== ui.section) closeReveal();
     }
-    if (docked() && !$('edit').hidden && editId !== null && (!items[editId] || items[editId].done)) closeEdit();
     renderChrome();
     if (leaving.size || pressed || menuRow || revealed) { renderQueued = true; return; }
     renderQueued = false;
@@ -1262,10 +1213,10 @@
     document.body.classList.toggle('view-list', view === 'list');
     $('title').textContent = view === 'done' ? 'Done' : LABEL[ui.section];
     document.title = view === 'done' ? 'Done' : 'To-do';
-    // Today's date beside the title, Today only.
+    // Today's date above the title (kit v2), Today only.
     const dl = $('dateLine');
     dl.hidden = !(view === 'list' && ui.section === 'today');
-    if (!dl.hidden) { const d = new Date(now()); dl.textContent = DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+    if (!dl.hidden) { const d = new Date(now()); dl.textContent = DAYNAME[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHNAME[d.getMonth()]; }
     paintGone();
 
     for (const b of document.querySelectorAll('#switcher button')) {
@@ -1277,12 +1228,11 @@
       const c = b.querySelector('.count');
       if (c) { const n = countIn(b.dataset.section); c.textContent = n ? String(n) : ''; }
     }
-    // The phone's spines carry the same counts.
+    // The phone switcher shows how much waits in Soon and Someday, as the sidebar does.
     for (const c of document.querySelectorAll('#switcher .scount')) {
-      const n = countIn(c.closest('button').dataset.section);
+      const n = countIn(c.parentElement.dataset.section);
       c.textContent = n ? String(n) : '';
     }
-    placeSpines();
     renderProgress();
     renderEnergy();
     renderRun();
@@ -1290,50 +1240,6 @@
     renderWaitLine();
     if ($('capture').hidden) $('capLabel').textContent = 'Adds to ' + LABEL[addTo()];
     $('install').hidden = !(view === 'list' && showInstall());
-  }
-
-  /* ---------- Spines ----------
-   * Every list is on the screen. The open one takes the room; the others are closed to a spine that
-   * says their name, their next task and how many wait. A spine before the open list stands above it
-   * (the PC: left), one after it below (right), and each is a shade deeper the further it is. */
-  function placeSpines() {
-    const onNow = view === 'done' ? 'done' : ui.section;
-    for (const nav of [document.querySelector('.sidebar'), $('switcher')]) {
-      const all = Array.from(nav.children).filter((b) => b.dataset.section === 'done' || placeShown(b.dataset.section));
-      const at = all.findIndex((b) => b.dataset.section === onNow);
-      const before = at < 0 ? 0 : at;
-      const after = all.length - 1 - at;
-      nav.dataset.before = before;
-      if ((nav.id === 'switcher') !== desk.matches) {
-        const st = document.documentElement.style;
-        st.setProperty('--before', before);
-        st.setProperty('--after', after);
-        document.body.classList.toggle('has-before', before > 0);
-      }
-      all.forEach((b, i) => {
-        const near = Math.abs(i - at);
-        b.classList.toggle('open', i === at);
-        b.classList.toggle('above', i < at);
-        b.classList.toggle('edge', i === 0 || i === all.length - 1);
-        b.style.setProperty('--k', i < at ? i : all.length - 1 - i);
-        b.style.setProperty('--shade', 'var(--s' + Math.min(6, near) + ')');
-        const peek = b.querySelector('.peek');
-        if (!peek) return;
-        const next = openIn(b.dataset.section).find((it) => !tail(it));
-        peek.textContent = next ? nameParts(next).name : '';
-      });
-    }
-  }
-  const spinesNow = () => new Map(Array.from(document.querySelectorAll('.spine')).filter((b) => b.offsetParent !== null || b.getClientRects().length).map((b) => [b, b.getBoundingClientRect()]));
-  // A list opening: each spine glides from where it stood to where it stands now.
-  function glideSpines(was) {
-    if (M.reduced) return;
-    for (const [b, now] of spinesNow()) {
-      const a = was.get(b);
-      if (!a) { play(b, [{ opacity: 0 }, { opacity: 1 }]); continue; }
-      const x = a.left - now.left, y = a.top - now.top;
-      if (x || y) play(b, [{ transform: 'translate(' + x + 'px, ' + y + 'px)' }, { transform: 'none' }]);
-    }
   }
 
   let lastHtml = null;     // the list as last written, without the entrance class; null after a row got inline styles
@@ -1377,16 +1283,20 @@
       const soon = ui.section === 'soon';
       const flagged = soon ? rows.filter((it) => it.week === true).length : 0;
       const rest = rows.slice(flagged);
+      const dated = flagged && rest.length && dueKey(rest[0]) ? flagged : -1;
       const firstUndated = rest.findIndex((it) => !dueKey(it));
       const undated = soon && firstUndated >= 0 ? flagged + firstUndated : -1;
-      const dated = flagged && rest.length && dueKey(rest[0]) ? flagged : -1;
       const label = (i) => (flagged && i === 0 ? '<li class="sublabel sublabel-week">This week<span>' + flagged + ' left</span></li>'
         : i === dated ? '<li class="sublabel">Dated</li>'
         : i === undated && i > 0 ? '<li class="sublabel">No date</li>' : '');
+      // The Lanes tab: a head for each lane that has tasks, with its count.
+      const lanesTab = ui.section === 'lanes';
+      const laneHead = (it, i) => (i === 0 || rows[i - 1].section !== it.section
+        ? '<li class="sublabel sublabel-lane">' + LABEL[it.section] + '<span>' + rows.filter((r) => r.section === it.section).length + '</span></li>' : '');
       // Others: a quiet head for each person.
       const personHead = (it, i) => (it.section === 'others' && (i === 0 || rows[i - 1].section !== 'others' || personOf(rows[i - 1]) !== personOf(it))
         ? '<li class="sublabel sublabel-person">' + esc(personOf(it) || 'Someone else') + '</li>' : '');
-      html = rows.map((it, i) => label(i) + personHead(it, i) + rowHtml(it, justAdded.has(it.id))).join('');
+      html = rows.map((it, i) => (lanesTab ? laneHead(it, i) : label(i)) + personHead(it, i) + rowHtml(it, justAdded.has(it.id))).join('');
       if (cals.length) {
         html += '<li class="sublabel sublabel-fold"><button type="button" class="rep-fold cal-fold" aria-expanded="' + calOpen + '">' +
           CAL_ICON + cals.length + ' on the calendar</button></li>';
@@ -1434,13 +1344,11 @@
     if (rw.innerHTML !== rewards) rw.innerHTML = rewards;
     rw.hidden = !rewards;
     renderWeek(view === 'done' && loaded ? doneList() : []);
-    renderDoneToday(emptyText === ALL_DONE);
-    paintSel();
     // The empty state arrives a moment after the last row has gone, rising 4px.
     if (same && emptyText && !emptyWas) {
       play(empty, [{ opacity: 0, transform: 'translateY(' + 4 * M.dist + 'px)' }, { opacity: 1, transform: 'none' }], { delay: 60, fill: 'backwards' });
     }
-    const cmp = html.replace(/ class="row enter/g, ' class="row');
+    const cmp = html.replace(/ class="row enter"/g, ' class="row"');
     if (same && cmp === lastHtml) { justAdded.clear(); return; } // nothing changed: a running entrance plays on
 
     const a = document.activeElement;
@@ -1493,44 +1401,6 @@
     if (more) moreObserver.observe(more);
     // B6: the first list with rows after load.
     if (!nudgeSeen && ids && ids.size) { nudgeSeen = true; maybeNudge(); }
-  }
-
-  /* ---------- Done today ----------
-   * What was ticked off today stays under Today's list, newest first, with the day's XP; the head
-   * folds it. Its check reopens the task. When Today is cleared the rewards take its place. */
-  let doneTodayHtml = '';
-  function renderDoneToday(cleared) {
-    const el = $('doneToday');
-    const done = view === 'list' && ui.section === 'today' && loaded && !cleared
-      ? doneSince(midnight()).filter((i) => i.section === 'today').sort((a, b) => b.doneAt - a.doneAt) : [];
-    el.hidden = !done.length;
-    const open = ui.doneShut !== true;
-    const html = !done.length ? '' : '<button type="button" class="sublabel dt-head" aria-expanded="' + open + '">Done<span>' + done.length + '</span>' +
-      '<span class="dt-xp">' + fmt(xpSum(doneSince(midnight()).flatMap(paysAt))) + ' XP</span></button>' +
-      (open ? '<ul>' + done.map((it) => {
-        const t = new Date(it.doneAt);
-        return '<li class="dt-row" data-id="' + it.id + '"><button type="button" class="dt-check" aria-label="Reopen ' + esc(nameParts(it).name) + '"><span class="dcheck" aria-hidden="true"><svg class="ic ic-2" width="14" height="14"><use href="#i-check"/></svg></span></button>' +
-          '<span class="dt-name">' + esc(nameParts(it).name) + '</span><span class="dt-time">' + pad(t.getHours()) + ':' + pad(t.getMinutes()) + '</span></li>';
-      }).join('') + '</ul>' : '');
-    if (html === doneTodayHtml) return;
-    const had = new Set(Array.from(el.querySelectorAll('.dt-row'), (x) => x.dataset.id));
-    const was = !!doneTodayHtml && had.size;
-    doneTodayHtml = html;
-    el.innerHTML = html;
-    if (was) for (const x of el.querySelectorAll('.dt-row')) if (!had.has(x.dataset.id)) play(x, [{ opacity: 0 }, { opacity: 1 }]);
-  }
-  $('doneToday').addEventListener('click', (e) => {
-    if (e.target.closest('.dt-head')) { ui.doneShut = ui.doneShut !== true; saveUi(); renderDoneToday(false); $('doneToday').querySelector('.dt-head').focus({ preventScroll: true }); return; }
-    const b = e.target.closest('.dt-check');
-    if (b) reopen(b.closest('.dt-row').dataset.id);
-  });
-
-  // The PC shows the open task beside the list, and its row stays lit.
-  function paintSel() {
-    const id = docked() && !$('edit').hidden ? editId : null;
-    for (const x of $('list').querySelectorAll('.row.sel')) if (x.dataset.id !== id) x.classList.remove('sel');
-    const row = id && byId(id);
-    if (row) row.classList.add('sel');
   }
 
   // The list's content changed wholesale. A section switch fades it in with no slide and no
@@ -1606,17 +1476,12 @@
     const was = view;
     if (s !== (was === 'done' ? 'done' : ui.section)) Views.view(s); // a tab Paul went to; the one on screen again is not counted
     // Leaving Done: a still copy of it stays on top and sinks away over the list.
-    const ghost = !desk.matches && was === 'done' && s !== 'done' && shownKey === 'done' ? liftCol() : null;
-    const spines = spinesNow();
-    const byKey = keyed && document.activeElement && document.activeElement.classList.contains('spine');
+    const ghost = was === 'done' && s !== 'done' && shownKey === 'done' ? liftCol() : null;
     if (s === 'done') { view = 'done'; doneShown = DONE_PAGE; }
     else { view = 'list'; ui.section = s; saveUi(); }
     hideInline(true);
-    if (docked() && !$('edit').hidden) closeEdit();
     render();
     window.scrollTo(0, 0);
-    if (was === view || desk.matches) glideSpines(spines);
-    if (byKey) $('title').focus({ preventScroll: true }); // the spine is the open list now
     if (was !== view) layer(view === 'done', ghost);
   }
 
@@ -1642,7 +1507,7 @@
   }
   function layer(open, ghost) {
     const col = document.querySelector('.col');
-    const bar = desk.matches ? [] : [$('switcher')];
+    const bar = desk.matches ? [] : [$('fab'), $('switcher')];
     const y = 'translateY(' + 12 * M.dist + 'px)';
     if (colGhost) { colGhost.remove(); colGhost = null; }
     if (open) {
@@ -1683,7 +1548,7 @@
   let undoFn = null;
   let undoId = null;
   const toastHeld = { pointer: false, focus: false }; // the timer waits while either is true
-  function toast(text, undo, id, ms = TOAST_MS) {
+  function toast(text, undo, id) {
     const tx = $('toastText');
     say(text);
     undoFn = undo;
@@ -1705,7 +1570,7 @@
     }
     toastOn = true;
     toastEl.classList.remove('leaving');
-    armToast(ms);
+    armToast(TOAST_MS);
   }
   function armToast(ms) {
     clearTimeout(toastTimer);
@@ -2258,12 +2123,8 @@
   });
 
   /* ---------- Sheets ---------- */
-  // The sheets are modal: what is behind them goes inert, and focus goes
+  // The sheets and the confirm are modal: what is behind them goes inert, and focus goes
   // back to the opener when they close (pass opener false on close to skip that).
-  // The PC keeps the open task beside the list (2026-12-22): that one sheet is not modal there.
-  const docked = () => desk.matches;
-  const blocks = (wrap) => !(docked() && wrap.id === 'edit');
-  const blocked = () => Array.from(modals.keys()).some(blocks);
   const modals = new Map(); // open wrap -> { el, id, key } of its opener
   // Whether the last thing Paul did was a key press, so a sheet knows how it was opened.
   let keyed = false;
@@ -2271,11 +2132,11 @@
   document.addEventListener('pointerdown', () => { keyed = false; }, true);
   // self: the app opened it by itself (a forced list, a prompt after an add or a tick), so Views does not count it.
   function modal(open, wrap, opener, self) {
-    const box = wrap.querySelector('.sheet');
+    const box = wrap.querySelector('.sheet, .dialog');
     const back = open ? null : modals.get(wrap);
     if (open) {
       if (!self && !modals.has(wrap)) Views.view('sheet:' + wrap.id.toLowerCase()); // one already open is not counted again
-      if (blocks(wrap)) box.setAttribute('aria-modal', 'true');
+      box.setAttribute('aria-modal', 'true');
       const el = opener || document.activeElement;
       const row = el && el.closest ? el.closest('#list > [data-id]') : null;
       modals.set(wrap, { el, id: row ? row.dataset.id : null, key: keyed || desk.matches });
@@ -2283,14 +2144,15 @@
       box.removeAttribute('aria-modal');
       modals.delete(wrap);
     }
-    const on = blocked();
+    const on = modals.size > 0;
     for (const el of [document.querySelector('.sidebar'), document.querySelector('main'), $('fab'), $('switcher'), toastEl]) el.inert = on;
+    $('edit').inert = modals.has($('confirm'));
     if (!back || opener === false) return;
     const a = document.activeElement;
     // A sheet a finger opened on the phone gives no focus back, or the add button or the row would
     // light up with a focus ring. Focus only goes back when it came from the keyboard.
     if (!back.key && wrap.classList.contains('sheet-wrap')) { if (a && wrap.contains(a)) a.blur(); return; }
-    if (a && a !== document.body && !a.closest('.sheet-wrap')) return; // focus already went somewhere
+    if (a && a !== document.body && !a.closest('.sheet-wrap, .dialog-wrap')) return; // focus already went somewhere
     // A row moved away from the edit sheet hands focus to the row that was next to it.
     const el = back.el && back.el !== document.body && back.el.isConnected ? back.el
       : (back.id && byId(back.id)) || (back.next && byId(back.next));
@@ -2318,8 +2180,6 @@
     modal(false, wrap, refocus);
     let frames;
     if (M.reduced) frames = [{ opacity: 1 }, { opacity: 0 }];
-    // The open task: a page that goes back to the right on the phone, a panel that fades on the PC.
-    else if (wrap.id === 'edit') frames = desk.matches ? [{ opacity: 1 }, { opacity: 0 }] : [{ transform: 'none' }, { transform: 'translateX(100%)' }];
     // Desktop sheets are centred with transform, so the scale rides on its own property.
     else if (desk.matches) frames = [{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.98 }];
     else {
@@ -2391,7 +2251,7 @@
     let s = null;
     let back = [];   // the snap-back glides
     sheet.addEventListener('pointerdown', (e) => {
-      if (desk.matches || wrap.id === 'edit' || closingSheets.has(sheet) || e.target.closest('textarea, input, button, select, a, label, summary, .stage, .chip-opts, .sheet-body.scrolls')) return;
+      if (desk.matches || closingSheets.has(sheet) || e.target.closest('textarea, input, button, select, a, label, summary, .stage, .chip-opts, .sheet-body.scrolls')) return;
       s = { x0: e.clientX, y0: e.clientY, dy: 0, pid: e.pointerId, h: 0, pts: [], on: false };
     });
     sheet.addEventListener('pointermove', (e) => {
@@ -2448,9 +2308,6 @@
     paintCapAdd();
     capAdded = [];
     capUndo = null;
-    capSet = { place: null, date: '', repeat: '' };
-    capMenu = null;
-    paintCapSet();
     $('capAdded').textContent = '';
     capLabel();
     // Start where the keyboard will be, so the sheet does not land and then jump.
@@ -2461,44 +2318,6 @@
     kbTimer = setTimeout(() => { if (!keyboard()) placeSheet(); }, 600); // no keyboard came
   }
   let kbTimer = 0;
-  /* Add settings (2026-12-22): the list, a day and a repeat, all optional. The list and the repeat
-   * open their choices on the line above, so the keyboard stays up; the day is the phone's own picker.
-   * The list stays for the next line; the day and the repeat go with the task they were set for. */
-  let capSet = { place: null, date: '', repeat: '' };
-  let capMenu = null; // 'place' | 'repeat'
-  const capTo = () => capSet.place || (capSet.date > ymd(new Date(now())) && addTo() === 'today' ? 'soon' : addTo());
-  function paintCapSet() {
-    const ic = (n) => '<svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-' + n + '"/></svg>';
-    $('capPlace').innerHTML = LABEL[capTo()];
-    $('capPlace').setAttribute('aria-label', 'List: ' + LABEL[capTo()] + '. Change');
-    $('capRepeat').innerHTML = ic('repeat') + (capSet.repeat ? REPEAT_LABEL[capSet.repeat] : 'Repeat');
-    $('capRepeat').classList.toggle('on', !!capSet.repeat);
-    $('capDate').value = capSet.date;
-    $('capDateVal').textContent = capSet.date ? dueLabel(capSet.date).words : 'Date';
-    $('capDateChip').classList.toggle('on', !!capSet.date);
-    for (const k of ['place', 'repeat']) $(k === 'place' ? 'capPlace' : 'capRepeat').setAttribute('aria-expanded', String(capMenu === k));
-    const box = $('capOpts');
-    box.hidden = !capMenu;
-    if (!capMenu) return;
-    box.setAttribute('aria-label', capMenu === 'place' ? 'List' : 'Repeat');
-    const opts = capMenu === 'place' ? PLACES.filter(placeShown).map((s) => [s, LABEL[s]]) : [['', 'Once'], ...Object.entries(REPEAT_LABEL)];
-    const cur = capMenu === 'place' ? capTo() : capSet.repeat;
-    box.innerHTML = opts.map(([v, w]) => '<button type="button" role="radio" aria-checked="' + (v === cur) + '" data-v="' + v + '">' + w + '</button>').join('');
-  }
-  for (const [id, k] of [['capPlace', 'place'], ['capRepeat', 'repeat']]) {
-    $(id).addEventListener('pointerdown', (e) => e.preventDefault()); // the field keeps the keyboard
-    $(id).addEventListener('click', () => { capMenu = capMenu === k ? null : k; paintCapSet(); });
-  }
-  $('capOpts').addEventListener('pointerdown', (e) => e.preventDefault());
-  $('capOpts').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    capSet[capMenu] = b.dataset.v;
-    capMenu = null;
-    paintCapSet();
-    capLabel();
-  });
-  $('capDate').addEventListener('change', () => { capSet.date = $('capDate').value; paintCapSet(); capLabel(); capInput.focus({ preventScroll: true }); });
   // What Return just saved stays in the sheet, ticked, so a cleared field reads as saved.
   let capAdded = [];
   // Only the new line is added, growing from nothing. Past three lines the first closes at the
@@ -2532,7 +2351,7 @@
   // The label crossfades only when its words change.
   function capLabel() {
     const l = $('capLabel');
-    const t = isRestless(capInput.value.trim()) ? 'Adds to the Restless list' : (capAdded.length ? 'Added to ' : 'Adds to ') + LABEL[capTo()];
+    const t = isRestless(capInput.value.trim()) ? 'Adds to the Restless list' : (capAdded.length ? 'Added to ' : 'Adds to ') + LABEL[addTo()];
     if (l.textContent === t) return;
     l.textContent = t;
     if (!$('capture').hidden) play(l, [{ opacity: 0 }, { opacity: 1 }], { duration: M.press });
@@ -2576,7 +2395,7 @@
     const v = cleanText(capInput.value);
     capInput.value = '';
     capInput.blur();
-    if (v) addTask(v, capSet); // written at the tap: the page can hide before the sheet has left
+    if (v) addTask(v); // written at the tap: the page can hide before the sheet has left
     const held = capUndo;
     capUndo = null;
     closeSheet($('capture'), () => {
@@ -2590,18 +2409,13 @@
     const v = cleanText(capInput.value);
     if (!v) return closeCapture(); // Return on an empty field means finished
     const rest = isRestless(v);
-    const to = capTo();
-    const id = addTask(v, capSet);
+    const id = addTask(v);
     capInput.value = '';
     paintCapAdd();
     if (rest) { capLabel(); if (id) say('Sent to the Restless list.'); return; } // the toast says what the hub made of it
-    const own = to === addTo();
     capAdded.push(v);
-    addCapLine(v + (capSet.date ? ', ' + dueLabel(capSet.date).words : '') + (own ? '' : ', in ' + LABEL[to]), id);
-    capSet = { place: capSet.place, date: '', repeat: '' };
-    capMenu = null;
-    paintCapSet();
-    say('Added to ' + LABEL[to] + '.');
+    addCapLine(v, id);
+    say('Added to ' + LABEL[addTo()] + '.');
   }
   function paintCapAdd() { $('capAdd').disabled = !capInput.value.trim(); }
   capInput.addEventListener('keydown', (e) => {
@@ -2619,7 +2433,7 @@
   $('capAdd').addEventListener('click', () => { if (capInput.value.trim()) capAddNow(); capInput.focus({ preventScroll: true }); });
   $('fab').addEventListener('click', openAdd);
   $('capDone').addEventListener('click', closeCapture);
-  $('addDesk').addEventListener('click', () => (inlineOn ? hideInline() : openAdd()));
+  $('addDesk').addEventListener('click', () => (inlineOn ? hideInline() : showInline()));
 
   // The desktop add field opens in a grid slot (0fr to 1fr), so the rows below make room
   // smoothly, and closes the same way. Reduced motion: it fades.
@@ -2667,11 +2481,6 @@
   let editFrom = null; // { id, section, pos } when the sheet opened
   let editTimer = 0;
   function openEdit(id) {
-    // Another task is open beside the list: it is saved, and this one takes its place.
-    if (editId !== null) {
-      if (editId === id) { if (keyed) editText.focus(); return; }
-      movedToast(settleEdit());
-    }
     const it = items[id];
     const row = list.querySelector('.row[data-id="' + id + '"]');
     if (!it || leaving.has(id) || (row && gone(row))) return; // a task about to leave does not open
@@ -2682,10 +2491,7 @@
     $('editApply').hidden = !isApply(it);
     chipOpen = null;
     for (const o of $('editChips').querySelectorAll('.chip-opts')) o.hidden = true;
-    $('editBack').textContent = LABEL[ui.section];
-    const src = sourceOf(it);
-    $('editSource').hidden = !src;
-    $('editSource').textContent = src ? src[0].toUpperCase() + src.slice(1) : '';
+    $('chipRow').hidden = false;
     paintEditEnergy(it);
     $('editWait').hidden = !!it.waiting; // a chase task is already part of one
     paintEditStart(it);
@@ -2704,10 +2510,7 @@
     // The thumb takes its place in this frame; it glides again from the next one.
     void seg.offsetWidth;
     requestAnimationFrame(() => seg.classList.remove('instant'));
-    document.body.classList.add('has-detail');
-    paintSel();
-    // Beside the list the row keeps the focus after a click, so Space still ticks it; Enter goes into the text.
-    if (docked()) { if (keyed) { editText.focus(); editText.setSelectionRange(editText.value.length, editText.value.length); } }
+    if (desk.matches) { editText.focus(); editText.setSelectionRange(editText.value.length, editText.value.length); }
     else $('editClose').focus({ preventScroll: true }); // on the phone the keyboard waits for a tap in the text
   }
   /* The skill a task trains (2026-11-04). The icon next to "Task" shows it; a tap unfolds a grid of
@@ -2728,7 +2531,6 @@
     const s = TASK_SKILLS.includes(it.skill) ? it.skill : 'woodcutting';
     const img = $('editSkill').querySelector('img');
     img.src = 'icons/skills/' + s + '.png';
-    $('editSkillName').textContent = SKILL[s];
     $('editSkill').setAttribute('aria-label', 'Trains ' + SKILL[s] + '. Change');
     for (const b of skillGrid.children) b.setAttribute('aria-checked', String(b.dataset.skill === s));
     if (!keepOpen) { skillGrid.hidden = true; $('editSkill').setAttribute('aria-expanded', 'false'); }
@@ -2794,26 +2596,7 @@
     const head = m ? body.slice(0, m.index) : body;
     return cleanText(head + ' · ' + date + (m && m[2] ? ' ' + m[2] + ':' + m[3] : '') + (mark ? mark[0] : ''));
   }
-  // The day the task is due, from its text: a tap opens the phone's own picker; cleared, the day goes.
-  function paintDue(it) {
-    const p = nameParts(it);
-    const d = p.due ? dueLabel(p.due) : null;
-    $('editDueVal').textContent = d ? d.words + (p.time ? ' ' + p.time : '') : 'No date';
-    $('editDue').className = 'prop' + (d ? d.state.replace(' ', ' is-') : ' off');
-    $('editDate').value = p.due || '';
-  }
-  $('editDate').addEventListener('change', () => {
-    saveEditText();
-    const it = items[editId];
-    if (!it) return;
-    const v = $('editDate').value;
-    const mark = it.text.match(INTAKE_MARK);
-    if (!v && it.repeat) { paintDue(it); return; } // a repeat needs its day
-    const text = v ? withDate(it.text, v) : cleanText((mark ? it.text.slice(0, mark.index) : it.text).replace(DUE, '') + (mark ? mark[0] : ''));
-    if (text && text !== it.text) repWrite(Object.assign({}, it, { text }));
-  });
   function paintRepeat(it) {
-    paintDue(it);
     const r = it.repeat || null;
     const bins = !!r && r.every === 'bins';
     $('editRepeat').hidden = bins;
@@ -2878,7 +2661,7 @@
       const g = !lvl && LEVELS.includes(it.energyGuess) ? it.energyGuess : null;
       if (lvl) return { html: battSvg(lvl) + LNAME[lvl], off: false, say: LNAME[lvl] };
       if (g) return { html: battSvg(g) + LNAME[g] + '?', off: false, guess: true, say: 'a guess, ' + LNAME[g] };
-      return { html: 'Not set', off: true, say: 'not set' };
+      return { html: 'Energy', off: true, say: 'not set' };
     }
     const every = it.repeat ? it.repeat.every : '';
     return { html: REP_NAME[every] || 'Once', off: !every, fixed: every === 'bins' };
@@ -2886,23 +2669,23 @@
   function paintChips(pulse) {
     const it = editId && items[editId];
     if (!it) return;
-    const head = { place: 'List', energy: 'Energy', repeat: 'Repeat' };
+    const head = { place: 'Place', energy: 'Energy', repeat: 'Repeat' };
     $('chipRow').innerHTML = ['place', 'energy', 'repeat'].map((k) => {
       const v = chipVal(k, it);
-      return '<button type="button" class="chip' + (v.off ? ' off' : '') + (v.guess ? ' guess' : '') + (v.fixed ? ' fixed' : '') + '" data-k="' + k + '" data-head="' + head[k] + '" aria-expanded="' + (chipOpen === k) + '"' +
+      return '<button type="button" class="chip' + (v.off ? ' off' : '') + (v.guess ? ' guess' : '') + (v.fixed ? ' fixed' : '') + '" data-k="' + k + '"' +
         ' aria-label="' + head[k] + ': ' + (v.say || v.html.replace(/<[^>]+>/g, '')) + (v.fixed ? '' : '. Tap to change, or swipe sideways') + '"' + (v.fixed ? ' aria-disabled="true"' : '') + '>' +
         '<span class="val"><span>' + v.html + '</span></span></button>';
     }).join('') +
       // OFF weekFlag: the chip shows only for a task that came in flagged, so the flag can still come off.
       (!OFF.has('weekFlag') || it.week === true || (editFrom && editFrom.week)
-        ? '<button type="button" class="chip' + (it.week === true ? ' week-on' : ' off') + '" data-k="week" data-head="Flag" aria-pressed="' + (it.week === true) + '">This week</button>' : '');
+        ? '<button type="button" class="chip' + (it.week === true ? ' week-on' : ' off') + '" data-k="week" aria-pressed="' + (it.week === true) + '">This week</button>' : '');
   }
   function chipBox(k) { return $('editChips').querySelector('.chip-opts[data-k="' + k + '"]'); }
   function openChip(k) {
     const it = items[editId];
     if (!it || (k === 'repeat' && it.repeat && it.repeat.every === 'bins')) return;
     chipOpen = k;
-    paintChips();
+    $('chipRow').hidden = true;
     for (const o of $('editChips').querySelectorAll('.chip-opts')) o.hidden = o.dataset.k !== k;
     const box = chipBox(k);
     const btns = Array.from(box.querySelectorAll('button'));
@@ -2915,12 +2698,15 @@
     const k = chipOpen;
     chipOpen = null;
     for (const o of $('editChips').querySelectorAll('.chip-opts')) o.hidden = true;
+    $('chipRow').hidden = false;
     paintChips(pulse);
+    if (!M.reduced) Array.from($('chipRow').children).forEach((c, i) => play(c, [{ opacity: 0, transform: 'scale(0.96)' }, { opacity: 1, transform: 'none' }], { delay: i * 22, fill: 'backwards' }));
     const c = $('chipRow').querySelector('[data-k="' + (pulse || k || 'place') + '"]');
     if (c) c.focus({ preventScroll: true });
   }
   // A pick inside an open chip: the bar's own handler has run (it is on the button); then fold back.
   $('editChips').addEventListener('click', (e) => {
+    if (e.target.closest('.opt-back')) { closeChip(); return; }
     const b = e.target.closest('.chip-opts .seg button');
     if (b && chipOpen) { const k = chipOpen; tap(); setTimeout(() => { if (chipOpen === k) closeChip(k); }, M.reduced ? 0 : 140); }
   });
@@ -2992,7 +2778,7 @@
     const c = e.target.closest('.chip');
     if (!c || chipSwiped) { chipSwiped = false; return; }
     if (c.dataset.k === 'week') { $('editWeek').click(); tap(); paintChips('week'); $('chipRow').querySelector('[data-k="week"]').focus({ preventScroll: true }); return; }
-    if (chipOpen === c.dataset.k) closeChip(); else openChip(c.dataset.k);
+    openChip(c.dataset.k);
   });
   $('chipRow').addEventListener('keydown', (e) => {
     const c = e.target.closest('.chip');
@@ -3036,8 +2822,8 @@
     if (it && t && isIntake(it) && !INTAKE_MARK.test(t)) t = cleanText(t + ' [intake]') || t;
     if (it && t && t !== it.text) upsert(Object.assign({}, it, { text: t }));
   }
-  // Saves the open task and tells Tidy and the lessons what changed. Returns where it was.
-  function settleEdit() {
+  function closeEdit(after) {
+    if (editId === null) return; // already closing
     saveEditText();
     editText.blur();
     editId = null;
@@ -3051,28 +2837,18 @@
       tidyLater(edited.id, edited.text, true);
     }
     if (edited && edited.section !== from.section) teachMove(edited.id);
-    return from;
-  }
-  function closeEdit(after) {
-    if (editId === null) return; // already closing
-    const from = settleEdit();
-    document.body.classList.remove('has-detail');
-    paintSel();
     // Focus goes back to the row it opened from. A task that ended up in another section says
     // where it went, once, however many times the section was changed.
     closeSheet($('edit'), () => {
       if (typeof after === 'function') { after(); return; }
-      movedToast(from);
+      const it = from && items[from.id];
+      if (!it || it.done || it.section === from.section) return;
+      if (from.section === 'today') tellMoved(it.id);
+      toast('Moved to ' + LABEL[it.section] + '.', () => {
+        const cur = items[from.id];
+        if (cur) upsert(Object.assign({}, cur, { section: from.section, pos: from.pos }));
+      }, from.id);
     });
-  }
-  function movedToast(from) {
-    const it = from && items[from.id];
-    if (!it || it.done || it.section === from.section) return;
-    if (from.section === 'today') tellMoved(it.id);
-    toast('Moved to ' + LABEL[it.section] + '.', () => {
-      const cur = items[from.id];
-      if (cur) upsert(Object.assign({}, cur, { section: from.section, pos: from.pos }));
-    }, from.id);
   }
   // The box is as tall as its text (two lines at least, CSS caps it), so a short task leaves no gap.
   function fitEdit() {
@@ -3089,13 +2865,7 @@
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeEdit(); }
   });
   $('editClose').addEventListener('click', closeEdit);
-  // Done from the open task: it closes, then its row ticks as it does in the list.
-  $('editDone').addEventListener('click', () => {
-    if (editId === null) return;
-    const id = editId;
-    const go = () => { const row = byId(id); if (!row || !completeRow(row)) markDone(id); };
-    if (docked()) { const row = byId(id); saveEditText(); if (!row || !completeRow(row)) markDone(id); } else closeEdit(go);
-  });
+  $('editSave').addEventListener('click', () => closeEdit()); // the text saves as it is typed; Save closes
   for (const b of document.querySelectorAll('#editSeg button, #editLane button')) {
     b.addEventListener('click', () => {
       const it = items[editId];
@@ -3109,21 +2879,47 @@
       paintEditSeg(b.dataset.section);
     });
   }
-  // One tap, and Undo in the toast brings it back whole (2026-12-22): no question first.
-  $('editDelete').addEventListener('click', () => {
+  // The confirm fades in (app.css) and out.
+  const confirmWrap = $('confirm');
+  let confirmClosing = false;
+  function openConfirm() {
     if (editId === null) return; // the edit sheet is already leaving
+    rest(confirmWrap.querySelector('.dialog'));
+    rest(confirmWrap.querySelector('.scrim'));
+    confirmClosing = false;
+    confirmWrap.hidden = false;
+    modal(true, confirmWrap, $('editDelete'));
+    $('confirmCancel').focus();
+  }
+  function closeConfirm(refocus = true) {
+    if (confirmWrap.hidden || confirmClosing) return;
+    confirmClosing = true;
+    modal(false, confirmWrap, refocus);
+    const dialog = confirmWrap.querySelector('.dialog');
+    const scrim = confirmWrap.querySelector('.scrim');
+    const fade = [{ opacity: 1 }, { opacity: 0 }];
+    leave(scrim, fade);
+    leave(dialog, fade).then((ok) => {
+      if (!ok) return;
+      confirmWrap.hidden = true;
+      confirmClosing = false;
+      rest(dialog);
+      rest(scrim);
+    });
+  }
+  $('editDelete').addEventListener('click', openConfirm);
+  $('confirmCancel').addEventListener('click', () => closeConfirm());
+  $('confirmDelete').addEventListener('click', () => {
+    if (confirmClosing || editId === null) return;
+    closeConfirm(false); // focus goes with the edit sheet to the row, then next to it once the row leaves
     const id = editId;
     clearTimeout(editTimer);
     editId = null;
     editFrom = null;
-    const gone = items[id] && Object.assign({}, items[id]);
-    document.body.classList.remove('has-detail');
+    const gone = items[id];
+    if (gone && !gone.done && isIntake(gone)) report('intake', 'skipped', gone.text); // Claude made a task he didn't want
     remove(id); // written at the tap; the row collapses behind the leaving sheet
     closeSheet($('edit'));
-    if (!gone) return;
-    toast('Deleted.', () => upsert(gone), id, TOAST_MS * 2); // twice as long: it is the only way back
-    // Claude made a task he didn't want: told once Undo is past, so taking it back teaches nothing.
-    if (!gone.done && isIntake(gone)) setTimeout(() => { if (!items[id]) report('intake', 'skipped', gone.text); }, TOAST_MS * 3);
   });
 
   /* ---------- Letter cards ----------
@@ -5026,11 +4822,12 @@
   document.addEventListener('keydown', (e) => {
     // Ctrl/Cmd+Z is the toast's Undo, only while the toast shows and never in a field.
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key || '').toLowerCase() === 'z') {
-      if (!isField(e.target) && toastOn && undoFn && !blocked()) { e.preventDefault(); undo(); }
+      if (!isField(e.target) && toastOn && undoFn && !modals.size) { e.preventDefault(); undo(); }
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'Escape') {
+      if (!confirmWrap.hidden) { closeConfirm(); return; }
       if (menuOn) { closeMenu(); return; }
       if (!$('edit').hidden) { closeEdit(); return; }
       if (!$('card').hidden) { closeCard(); return; }
@@ -5047,7 +4844,7 @@
       return;
     }
     const tag = (e.target.tagName || '').toLowerCase();
-    if (tag === 'input' || tag === 'textarea' || (shown($('edit')) && blocks($('edit'))) || shown($('card')) || shown($('apply')) || shown($('ask')) || shown($('pick')) || shown($('sort')) || shown($('sound')) || shown($('wait')) || shown($('waitList')) || shown($('answered')) || shown($('capture'))) return;
+    if (tag === 'input' || tag === 'textarea' || shown($('edit')) || shown($('card')) || shown($('apply')) || shown($('ask')) || shown($('pick')) || shown($('sort')) || shown($('sound')) || shown($('wait')) || shown($('waitList')) || shown($('answered')) || shown($('capture')) || (!confirmWrap.hidden && !confirmClosing)) return;
     if (menuOn) {
       const bs = Array.from(menu.querySelectorAll('button.sec'));
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -5073,7 +4870,7 @@
       if (placeShown(s)) { setSection(s); say(LABEL[s]); }
       return;
     }
-    if (k === '4') { setSection(LANES[0]); say(LABEL[ui.section]); return; }
+    if (k === '4') { setSection(desk.matches ? LANES[0] : 'lanes'); say(LABEL[ui.section]); return; }
     if (k === 'ArrowDown' || k === 'ArrowUp') {
       const rs = rows();
       if (!rs.length) return;
