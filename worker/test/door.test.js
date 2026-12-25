@@ -247,7 +247,7 @@ test('route: lock, dedupe, read back, remove', async () => {
   const got = await (await call(e, CODE)).json();
   assert.equal(got.locks.length, 10);
   assert.deepEqual(got.locks[0], { id: 'm1', at: NOW - MIN, word: 'Otter', photo: true });
-  assert.deepEqual(got.next, { title: 'Archery', start: '2026-10-19T19:30:00+02:00', remindAt: '2026-10-19T16:45:00.000Z' });
+  assert.equal(got.next, null, 'reminders are off (REMINDERS_ON)');
   assert.ok(!e.HUB_KV.m.get(LOCKS_KEY).includes('data:'));
   assert.deepEqual(await (await call(e, CODE + '/remove', 'POST', { id: 'm1' })).json(), { ok: true, removed: 1 });
   assert.deepEqual(await (await call(e, CODE + '/remove', 'POST', { id: 'm1' })).json(), { ok: true, removed: 0 });

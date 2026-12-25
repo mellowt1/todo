@@ -33,6 +33,10 @@ import { local, zoned, addDays, CAL_KEY } from './morning.js';
 import { readConfig } from './dinner.js';
 import { inQuiet } from './week.js';
 
+/* Off since 2026-12-25 (Paul turned Door off): the cron sends no push and Door shows no next
+ * reminder. Logging a lock still works. Set to true and deploy to bring it back. */
+export const REMINDERS_ON = false;
+
 export const LOCKS_KEY = 'door:locks';
 export const SENT_PREFIX = 'door:sent:';
 export const DOOR_URL = 'https://mellowt1.github.io/door/';
@@ -193,7 +197,7 @@ export async function handleDoor(request, env, rest, json, now = Date.now()) {
   if (rest.length === 1) {
     if (request.method !== 'GET') return json({ error: 'method' }, request, 405);
     const locks = await readLocks(env);
-    return json({ locks: locks.slice(0, SHOWN_LOCKS), next: await nextReminder(env, now) }, request);
+    return json({ locks: locks.slice(0, SHOWN_LOCKS), next: REMINDERS_ON ? await nextReminder(env, now) : null }, request);
   }
   if (rest[1] !== 'lock' && rest[1] !== 'remove') return json({ error: 'not found' }, request, 404);
   if (request.method !== 'POST') return json({ error: 'method' }, request, 405);

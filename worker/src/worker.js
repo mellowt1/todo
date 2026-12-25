@@ -228,7 +228,7 @@ import { handleTalk } from './talk.js';
 import { handleLee, leePage } from './lee.js';
 import { handleLessons, handleLesson, weekLessons } from './lessons.js';
 import { handleLift, handleLiftDay, liftForMorning } from './lift.js';
-import { handleDoor, doorCron } from './door.js';
+import { handleDoor, doorCron, REMINDERS_ON } from './door.js';
 import { handleDigest } from './digest.js';
 import { handleViews } from './views.js';
 import { handleEnergy, handleEnergyDay } from './energy.js';
@@ -517,7 +517,7 @@ export default {
   async scheduled(event, env, ctx) {
     const t = event && event.scheduledTime;
     const hourly = event && event.cron ? event.cron === '23 * * * *' : !t || new Date(t).getUTCMinutes() === 23;
-    const jobs = [weekCron(env).then((w) => oracleCron(env).catch((e) => ({ error: String(e && e.name) })).then((o) => ({ ...w, oracle: o }))), waitingCron(env), dreadCron(env).then(() => archiveCron(env)), repeatCron(env).catch((e) => ({ error: String(e) })).then((r) => dueCron(env).then((d) => ({ ...r, due: d }))), doorCron(env), mirrorCron(env).then(() => hiscoresCron(env, Date.now(), hourly)), intakeCatchUp(env), retireOthers(env).then(() => laneMoves(env)).then(() => taskSkillsOnce(env)), weekLessons(env)]; // the last three run once, then skip (lanes: src/lanes.js, task skills: src/taskskills.js)
+    const jobs = [weekCron(env).then((w) => oracleCron(env).catch((e) => ({ error: String(e && e.name) })).then((o) => ({ ...w, oracle: o }))), waitingCron(env), dreadCron(env).then(() => archiveCron(env)), repeatCron(env).catch((e) => ({ error: String(e) })).then((r) => dueCron(env).then((d) => ({ ...r, due: d }))), REMINDERS_ON ? doorCron(env) : { skip: 'off' }, mirrorCron(env).then(() => hiscoresCron(env, Date.now(), hourly)), intakeCatchUp(env), retireOthers(env).then(() => laneMoves(env)).then(() => taskSkillsOnce(env)), weekLessons(env)]; // the last three run once, then skip (lanes: src/lanes.js, task skills: src/taskskills.js)
     jobs.push(networkCron(env), skillsCron(env), gymCron(env), cleaningCron(env));
     if (hourly) jobs.push(checkHealth(env), snapshot(env), refreshStatus(env));
     ctx.waitUntil(Promise.allSettled(jobs));
