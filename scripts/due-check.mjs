@@ -77,7 +77,7 @@ for (const [name, viewport, scheme] of [['due-phone', { width: 390, height: 844 
   await page.waitForSelector('.row[data-id="soonnear0001"]');
   await page.waitForTimeout(500);
   const soon = (await order(page)).filter((x) => !MONTHS.test(x));
-  check(JSON.stringify(soon) === JSON.stringify(['soonnear0001', 'soonmid00001', 'soonlate0001', 'label:No date yet', 'soonplain001', 'soonplain002']), name + ': Soon dated by date, label, then newest first ' + JSON.stringify(soon));
+  check(JSON.stringify(soon) === JSON.stringify(['soonnear0001', 'soonmid00001', 'soonlate0001', 'label:Needs a date', 'soonplain001', 'soonplain002']), name + ': Soon dated by date, label, then newest first ' + JSON.stringify(soon));
   await page.screenshot({ path: file(name + '-soon') });
 
   // Tick the undated ones off: the label goes with them.

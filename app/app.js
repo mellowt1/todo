@@ -13,7 +13,7 @@
   /* Switched off (Paul, 2026-12-06: "hide from UI, keep data"). Nothing is deleted: the code, the hub
    * routes and the data all stay. To bring a feature back, take its name out of this list.
    * app.css hides the entry points ([data-off~="name"]); the guards marked OFF stop it opening itself. */
-  const OFF = new Set(['desk', 'dread', 'restless', 'archive', 'letters', 'energyDial', 'slayer', 'weekFlag', 'laneFun',
+  const OFF = new Set(['desk', 'dread', 'restless', 'archive', 'letters', 'energyDial', 'slayer', 'weekFlag',
     // The look of 2026-12-28 (Things 3 + Tiimo, his pick A): no energy in the edit sheet, no folds in
     // Soon (every date shows), and the RuneScape skills and XP on the Done page only.
     'energy', 'folds', 'skillsOut']);
@@ -22,24 +22,27 @@
   const SECTIONS = ['today', 'soon', 'someday'];
   // Lanes (2026-10-21): tasks kept apart from the three sections, all on one Lanes tab on the
   // phone (grouped), a line each in the PC sidebar. A lane is a task's section like any other.
-  const LANES = ['build', 'fun', 'others'];
-  // Others (2026-10-22): tasks done for other people. The person is the name in front of the
-  // text ("Nick: taxes overview"); the lane shows a head per person and the task without it.
+  // Two since 2026-12-28, from two months of use: People (the hub's 'others': what Paul owes someone,
+  // who he wants to see) and Build. Fun is gone; a task the hub still files there shows in Someday
+  // (computeView). And Soon is for tasks with a date: one without is asked for its day (askReturn).
+  const LANES = ['others', 'build'];
+  // People (Others until 2026-12-28, first 2026-10-22): tasks done for other people. The person is the name in front of the
+  // text ("Nick: taxes overview"); the lane shows it small under the task.
   // The same rule as the Energy section's PERSON (worker/src/energy.js), with the name captured.
   const FOR_WHOM = /^(\p{Lu}[\p{L}'-]{1,23}): /u;
   const personOf = (it) => { const m = it.text.match(FOR_WHOM); return m && !NOT_A_PERSON.has(m[1]) ? m[1] : ''; };
   const PLACES = SECTIONS.concat(LANES); // everywhere a task can be
-  const LABEL = { today: 'Today', soon: 'Soon', someday: 'Someday', done: 'Done', lanes: 'Someday', build: 'Build', fun: 'Fun', others: 'Others' };
-  // The phone's third tab, Someday, holds Someday itself and then the lanes under their heads
+  const LABEL = { today: 'Today', soon: 'Soon', someday: 'Someday', done: 'Done', lanes: 'Someday', build: 'Build', others: 'People' };
+  // The phone's third tab, Someday, holds the lanes under their heads and then Someday itself
   // (2026-12-28). Its key is still 'lanes'. The PC sidebar keeps a line for each.
-  const LATER = ['someday'].concat(LANES);
+  const LATER = LANES.concat('someday');
   // Where a new task lands: the section on screen; Someday from the phone's Someday tab.
   const addTo = () => (ui.section === 'lanes' ? 'someday' : ui.section);
-  // Fun and Someday, when OFF: gone from the tabs, the sidebar and every place picker while they
+  // Someday, when OFF: gone from the tabs, the sidebar and every place picker while they
   // hold no open task. One with a task in it (Tidy may still put one there) shows, so a task is
   // never out of sight; so does the one on screen.
   // Worked out on every draw (renderChrome), which follows every change to the list.
-  const HIDE_EMPTY = { someday: 'laneSomeday', fun: 'laneFun' };
+  const HIDE_EMPTY = { someday: 'laneSomeday' };
   let gonePlaces = new Set();
   const placeShown = (s) => !gonePlaces.has(s);
   function paintGone() {
@@ -47,7 +50,7 @@
     gonePlaces = new Set(Object.keys(HIDE_EMPTY).filter((s) => OFF.has(HIDE_EMPTY[s]) && !keep.has(s) && s !== ui.section));
     document.documentElement.dataset.gone = [...gonePlaces].join(' ');
   }
-  const EMPTY = { today: 'Nothing for today.', soon: 'Nothing coming up.', someday: 'Nothing for someday.', lanes: 'Nothing for someday.', build: 'No app ideas waiting.', fun: 'Nothing fun lined up yet.', others: 'Nothing for other people.' };
+  const EMPTY = { today: 'Nothing for today.', soon: 'Nothing coming up.', someday: 'Nothing for someday.', lanes: 'Nothing for someday.', build: 'No app ideas waiting.', others: 'Nothing for anyone right now.' };
   const LEVELS = ['wired', 'normal', 'drained'];
   const LNAME = { wired: 'Wired', normal: 'Normal', drained: 'Drained' };
   const FILL = { wired: 12.75, normal: 7.45, drained: 2.65 }; // of the 12.75 inside the kit battery
@@ -317,6 +320,7 @@
       if (o.op === 'delete') delete m[o.item.id];
       else m[o.item.id] = o.item;
     }
+    for (const id in m) if (m[id].section === 'fun') m[id] = Object.assign({}, m[id], { section: 'someday' });
     items = m;
   }
 
@@ -462,7 +466,7 @@
     // A chase that is due comes next (Phase 3), as on the kit's Today.
     const day = end.slice(0, 10);
     const pin = (it) => (section !== 'today' ? 3 : (key.get(it.id) || '~').slice(0, 10) < day ? 0 : chaseOf(it) ? 1 : undatedAppt(it) ? 2 : 3);
-    // Others: person by person (A to Z, no name last), each person's tasks sorted as usual.
+    // People: person by person (A to Z, no name last), each person's tasks sorted as usual.
     const who = (it) => (section === 'others' ? personOf(it).toLowerCase() || '￿' : '');
     const eve = (it) => (section === 'today' && isEve(it) ? 1 : 0); // This evening comes after the day
     return rows.sort((a, b) => {
@@ -485,7 +489,7 @@
     const id = newId();
     justAdded.add(id);
     upsert({ id, text, section: addTo(), done: false, doneAt: null, pos: now() });
-    tidyLater(id, text, false, ui.section).finally(() => wantsReturnDate(id));
+    tidyLater(id, text, false, ui.section).finally(() => { wantsReturnDate(id); wantsDay(id); });
     return id;
   }
 
@@ -514,6 +518,14 @@
    * after the add sheet has closed. "No date" leaves it as it is. */
   const RETURN = /^(return|retour|terugbrengen|devolver)\b/i;
   const returnAsks = [];
+  /* A day for Soon (2026-12-28): a task that Paul puts in Soon without a date gets the same sheet, with
+   * three days one tap away and Someday. Closed without a pick, it waits under "Needs a date". */
+  const needsDay = (it) => !!it && !it.done && it.section === 'soon' && !nameParts(it).due;
+  function wantsDay(id) {
+    if (!needsDay(items[id]) || returnAsks.includes(id)) return;
+    returnAsks.push(id);
+    askReturn();
+  }
   function wantsReturnDate(id) {
     const it = items[id];
     if (!it || it.done || !RETURN.test(it.text) || nameParts(it).due || returnAsks.includes(id)) return;
@@ -525,27 +537,42 @@
     let it = null;
     while (returnAsks.length && !it) {
       const c = items[returnAsks.shift()];
-      if (c && !c.done && !nameParts(c).due) it = c;
+      if (c && !c.done && !nameParts(c).due && (RETURN.test(c.text) || needsDay(c))) it = c;
     }
     if (!it) return;
     retId = it.id;
+    const back = RETURN.test(it.text);
+    $('retHead').textContent = back ? 'When does it need to go back?' : 'Which day?';
+    $('retLabel').textContent = back ? 'Return by' : 'Date';
+    $('retQuick').hidden = $('retSomeday').hidden = back;
     $('retName').textContent = nameParts(it).name;
     $('retDate').min = ymd(new Date());
     $('retDate').value = plusDays(ymd(new Date()), 7);
     openSheet($('ret'), false, undefined, true);
-    $('retDate').focus({ preventScroll: true });
+    (back ? $('retDate') : $('retQuick').firstElementChild).focus({ preventScroll: true });
   }
   let retId = null;
   function closeReturn(date) {
     const it = retId && items[retId];
     if (it && date && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      upsert(Object.assign({}, it, { text: withDate(it.text, date) }));
-      say('Return by ' + shortDay(date) + '.');
-    }
+      // Today or earlier: it belongs in Today now, the hub only brings a later one in on its day.
+      const today = it.section === 'soon' && date <= ymd(new Date());
+      upsert(Object.assign({}, it, { text: withDate(it.text, date) }, today ? { section: 'today', pos: now() } : null));
+      say((RETURN.test(it.text) ? 'Return by ' : 'On ') + shortDay(date) + '.');
+    } else if (it && !RETURN.test(it.text)) returnAsks.length = 0; // closed: the others wait under "Needs a date" too
     retId = null;
     closeSheet($('ret'), () => setTimeout(askReturn, 0));
   }
   $('retSave').addEventListener('click', () => closeReturn($('retDate').value));
+  // Tomorrow, the coming Saturday (a week on when that is today), next Monday.
+  $('retQuick').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const t = ymd(new Date()), wd = new Date().getDay();
+    const sat = (6 - wd + 7) % 7, mon = ((1 - wd + 7) % 7) || 7;
+    closeReturn(plusDays(t, { tomorrow: 1, weekend: sat || 7, week: mon }[b.dataset.day]));
+  });
+  $('retSomeday').addEventListener('click', () => { const id = retId; retId = null; closeSheet($('ret'), () => setTimeout(askReturn, 0)); if (id) moveTo(id, 'someday'); });
   $('retSkip').addEventListener('click', () => closeReturn(null));
   $('ret').querySelector('.scrim').addEventListener('click', () => closeReturn(null));
   $('retDate').addEventListener('keydown', (e) => {
@@ -588,7 +615,8 @@
       // only for want of a date, so it goes to Soon like a new one; the hub brings it back on its day.
       const due = nameParts({ text }).due;
       const dated = edit && from === 'today' && it.section === 'today' && undatedAppt(it) && due && due > ymd(new Date());
-      const to = dated ? 'soon' : !edit && it.section === from && may.includes(d.place) && d.place !== it.section ? d.place : null;
+      const place = placeFor(d.place, text, appt);
+      const to = dated ? 'soon' : !edit && it.section === from && may.includes(place) && place !== it.section ? place : null;
       const section = to || it.section;
       // The skill: Tidy's pick for a task that has none yet; one Paul picked is never replaced.
       const skill = it.skill ? it.skill : TASK_SKILLS.includes(d.skill) ? d.skill : null;
@@ -614,6 +642,13 @@
       if (!$('capture').hidden && !capClosing) return capTidied(id, typed, text, undo, to, words);
       toast(words, undo, id);
     } catch (e) { /* stays as typed */ }
+  }
+  // Tidy's place in Paul's lanes: seeing someone, with no day yet, is People; no date is not Soon.
+  const MEET = /(?<!\p{L})(coffee|koffie|lunch|dinner|borrel|drinks|play)(?!\p{L}).*(?<!\p{L})(with|met) \p{Lu}|^(ask|email|call|text|message) \p{Lu}.*(?<!\p{L})(coffee|koffie|lunch|dinner|borrel|drinks)(?!\p{L})/iu;
+  function placeFor(place, text, appt) {
+    if (place === 'fun') place = 'someday';
+    if ((place !== 'soon' && place !== 'someday') || appt || nameParts({ text }).due) return place;
+    return MEET.test(text) ? 'others' : 'someday';
   }
   function undatedAppt(it) { return it.appt === true && !it.done && !nameParts(it).due; }
 
@@ -687,6 +722,7 @@
     if (withToast) toast('Moved to ' + LABEL[section] + '.', () => upsert(prev), id);
     if (withToast && prev.section === 'today' && !prev.done) tellMoved(id); // the edit sheet tells it on close
     if (withToast) teachMove(id); // the edit sheet teaches on close
+    if (section === 'soon') wantsDay(id); // asked once the edit sheet is closed
   }
 
   // "This week" on or off (2026-10-21). In Soon the task joins or leaves the group on top.
@@ -820,6 +856,18 @@
     return true;
   }
 
+  /* Paul's open tasks into the new lanes, once (2026-12-28, his yes): by id, and only while a task is still
+   * where it was and nobody has touched it since, so a later move of his own is never undone. */
+  let toMove = ['4jphbo4jpif9xg4t', 'f7exppf2d1iv3y8i', 'x6b1nvft80mtd0oa', 'xwxuuz9ty5n6tj0y', 'km5d4vewxjl5ougn', 'oqp5oxxky8xk3cwo'];
+  function moveOnce() {
+    const ids = toMove;
+    toMove = null;
+    for (const id of ids) {
+      const it = items[id];
+      if (it && !it.done && (it.section === 'soon' || it.section === 'someday') && it.updatedAt < MOVE_BEFORE) upsert(Object.assign({}, it, { section: 'others', pos: it.pos }));
+    }
+  }
+  const MOVE_BEFORE = Date.UTC(2026, 11, 28, 11, 30);
   async function poll() {
     if (document.hidden || polling) return;
     if (st.queue.length && !inflight) flush();
@@ -829,6 +877,7 @@
       if (refused(r.status, d)) return showNoCode();
       if (!r.ok || !d) throw new Error('status ' + r.status);
       if (!d.unchanged) applyServer(d);
+      if (toMove) moveOnce();
       if (!loaded) { loaded = true; render(); }
       loadEnergy(); // the dial may have been set in Morning or Day
       if (++pollCount % 6 === 1) loadWaiting(); // Waiting on, about once a minute
@@ -1086,8 +1135,9 @@
     // One slot at the right: the skill the task pays most into (a letter's Defence, an Apply's Slayer).
     // A chase leaves the slot to its Snooze (the tick still pays the same).
     if (withSkill && !w) meta += skillSlot(it);
-    // In Others the person's name is the head above, so the row leaves it out (the text keeps it).
-    const shown = it.section === 'others' && !it.done && personOf(it) ? p.name.replace(FOR_WHOM, '') : p.name;
+    // In People the name stands small under the task, unless the task says it anyway (the text keeps it).
+    const shown = it.section === 'others' && !it.done && !w && personOf(it) ? p.name.replace(FOR_WHOM, '') : p.name;
+    if (shown !== p.name && !shown.toLowerCase().includes(personOf(it).toLowerCase())) meta = '<span class="twho">' + esc(personOf(it)) + '</span>' + meta;
     // A chase: who to chase, and how long it has waited under it (the full text stays in the task).
     const name = w ? '<span class="tname tchase"><span>' + esc('Chase ' + w.who) + '</span><span class="tsub">' + waitedWords(w) + '</span></span>'
       : '<span class="tname">' + esc(shown) + '</span>';
@@ -1166,8 +1216,8 @@
   function picOf(it) {
     const words = nameParts(it).name.replace(FOR_WHOM, (m, who) => (NOT_A_PERSON.has(who) ? m : ''));
     const hit = PICS.find(([re]) => re.test(words));
-    const pic = hit ? hit[1] : SKILL_PIC[it.skill] || (it.appt === true ? 'users' : 'list');
-    return { kind: KIND_OF[pic] || 'admin', html: '<span class="pic" aria-hidden="true"><svg width="23" height="23"><use href="#p-' + pic + '"/></svg></span>' };
+    const pic = hit ? hit[1] : SKILL_PIC[it.skill] || (it.appt === true || it.section === 'others' ? 'users' : 'list');
+    return { kind: !hit && it.section === 'others' ? 'fun' : KIND_OF[pic] || 'admin', html: '<span class="pic" aria-hidden="true"><svg width="23" height="23"><use href="#p-' + pic + '"/></svg></span>' };
   }
 
   // day: in Soon, the date column at the left, on the first task of each day.
@@ -1187,6 +1237,7 @@
       pic.html +
       '<div class="text" id="t-' + it.id + '" role="button">' + textHtml(it) + '</div>' +
       linkHtml(it) +
+      (needsDay(it) ? '<button class="link pickday" aria-label="Pick a day" aria-describedby="t-' + it.id + '"><svg class="ic" width="20" height="20"><use href="#i-calendar"/></svg></button>' : '') +
       (w ? '<button class="wsnooze" data-snooze="' + esc(w.id) + '" aria-label="Snooze ' + SNOOZE_DAYS + ' days" aria-describedby="t-' + it.id + '">Snooze ' + SNOOZE_DAYS + ' d</button>' : '') +
       '<button class="move-btn" aria-label="Move task" aria-describedby="t-' + it.id + '" aria-haspopup="menu" aria-expanded="false"><svg class="ic" width="20" height="20"><use href="#i-move"/></svg></button>' +
       '</div></li>';
@@ -1371,12 +1422,12 @@
       const reps = open.filter((it) => tail(it) === 2); // its repeats, last in the order
       const rows = open.filter((it) => !tail(it));
       ids = new Set([...rows, ...(calOpen ? cals : []), ...(repsOpen ? reps : [])].map((it) => it.id));
-      // Soon: the dates, then "This week" (undated and flagged), then "No date yet".
+      // Soon: the dates, then "This week" (undated and flagged), then "Needs a date".
       const soon = ui.section === 'soon';
       const loose = soon ? rows.filter((it) => !dueKey(it)) : [];
       const flagged = loose.filter((it) => it.week === true);
       const label = (it, i) => (it === flagged[0] ? '<li class="sublabel sublabel-week">This week<span>' + flagged.length + ' left</span></li>'
-        : i > 0 && it === loose[flagged.length] ? '<li class="sublabel">No date yet</li>' : '');
+        : it === loose[flagged.length] ? '<li class="sublabel">Needs a date</li>' : '');
       // Today: the evening's own head. Soon: the day at the left of its first task, a head when the
       // month changes.
       const eveHead = (it, i) => (ui.section === 'today' && isEve(it) && (i === 0 || !isEve(rows[i - 1])) ? '<li class="sublabel sublabel-eve">This evening</li>' : '');
@@ -1396,12 +1447,9 @@
       };
       // The Lanes tab: a head for each lane that has tasks, with its count.
       const lanesTab = ui.section === 'lanes';
-      const laneHead = (it, i) => (it.section !== 'someday' && (i === 0 || rows[i - 1].section !== it.section)
-        ? '<li class="sublabel sublabel-lane">' + LABEL[it.section] + '<span>' + rows.filter((r) => r.section === it.section).length + '</span></li>' : '');
-      // Others: a quiet head for each person.
-      const personHead = (it, i) => (it.section === 'others' && (i === 0 || rows[i - 1].section !== 'others' || personOf(rows[i - 1]) !== personOf(it))
-        ? '<li class="sublabel sublabel-person">' + esc(personOf(it) || 'Someone else') + '</li>' : '');
-      html = rows.map((it, i) => (lanesTab ? laneHead(it, i) : eveHead(it, i) + label(it, i) + monthHead(it, i)) + personHead(it, i) + rowHtml(it, justAdded.has(it.id), dayMark(it, i))).join('');
+      const laneHead = (it, i) => ((i === 0 ? it.section !== 'someday' : rows[i - 1].section !== it.section)
+        ? '<li class="sublabel sublabel-lane">' + (it.section === 'someday' ? 'The rest' : LABEL[it.section]) + '<span>' + rows.filter((r) => r.section === it.section).length + '</span></li>' : '');
+      html = rows.map((it, i) => (lanesTab ? laneHead(it, i) : eveHead(it, i) + label(it, i) + monthHead(it, i)) + rowHtml(it, justAdded.has(it.id), dayMark(it, i))).join('');
       if (cals.length) {
         html += '<li class="sublabel sublabel-fold"><button type="button" class="rep-fold cal-fold" aria-expanded="' + calOpen + '">' +
           CAL_ICON + cals.length + ' on the calendar</button></li>';
@@ -2124,6 +2172,7 @@
       if (slideOut(row, -1)) moveTo(row.dataset.id, mv.dataset.move);
       return;
     }
+    if (e.target.closest('.pickday') && revealed !== row) { wantsDay(row.dataset.id); return; }
     if (e.target.closest('.link')) {
       if (revealed === row) { e.preventDefault(); closeReveal(); }
       return; // the browser opens it
@@ -2810,7 +2859,7 @@
    * only that chip's choices in the same line (the bars above, restyled, so every handler stays);
    * a pick folds it back and the chip flashes once. A sideways swipe on a chip steps it to the next
    * or previous choice without opening it. Off settings (no energy, Once, not this week) are faint. */
-  const PLACE_ORDER = ['today', 'soon', 'someday', 'build', 'fun', 'others'];
+  const PLACE_ORDER = PLACES;
   const REP_ORDER = ['', 'week', '2weeks', 'month'];
   const REP_NAME = { '': 'Once', week: 'Weekly', '2weeks': '2 weeks', month: 'Monthly', bins: 'Bins' };
   let chipOpen = null;
@@ -3003,6 +3052,7 @@
     // Focus goes back to the row it opened from. A task that ended up in another section says
     // where it went, once, however many times the section was changed.
     closeSheet($('edit'), () => {
+      setTimeout(askReturn, 0); // put in Soon without a date: asked now
       if (typeof after === 'function') { after(); return; }
       const it = from && items[from.id];
       if (!it || it.done || it.section === from.section) return;

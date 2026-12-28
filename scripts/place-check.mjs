@@ -101,6 +101,16 @@ for (const [name, viewport] of [['place-phone', { width: 390, height: 844 }], ['
   TIDY['order frame for grandpa'] = { text: 'Grandpa: Order frame', changed: true, kind: 'task', place: 'others', appt: false };
   await add(['order frame for grandpa']);
   check(byText('Grandpa: Order frame')?.section === 'soon', name + ': typed on Soon it stays in Soon');
+  await page.waitForSelector('#ret:not([hidden])'); await page.waitForTimeout(500); await page.click('#retSkip'); await page.waitForSelector('#ret', { state: 'hidden' }); // Soon asks for a day
+
+  // 3b. The lanes of 2026-12-28: no date is not Soon, seeing someone is People, Fun is Someday.
+  await tab('today');
+  TIDY['koffie met rik'] = { text: 'Koffie met Rik', changed: true, kind: 'task', place: 'soon', appt: false };
+  TIDY['fix the lamp'] = { text: 'Fix the lamp', changed: true, kind: 'task', place: 'soon', appt: false };
+  TIDY['play a flight game'] = { text: 'Play a flight game', changed: true, kind: 'task', place: 'fun', appt: false };
+  await add(['koffie met rik', 'fix the lamp', 'play a flight game']);
+  await sync();
+  check(byText('Koffie met Rik')?.section === 'others' && byText('Fix the lamp')?.section === 'someday' && byText('Play a flight game')?.section === 'someday', name + ': a coffee goes to People, an undated Soon and Fun to Someday');
 
   // 4. After a reload, moving a placed task back still teaches; an undated appointment moved out of Today loses its flag.
   await open();
@@ -110,6 +120,7 @@ for (const [name, viewport] of [['place-phone', { width: 390, height: 844 }], ['
   await page.click(`.row[data-id="${g.id}"] .text`, { button: 'right' });
   await page.waitForSelector('.menu:not([hidden]) [data-move="soon"]');
   await page.click('.menu [data-move="soon"]');
+  await page.waitForSelector('#ret:not([hidden])'); await page.waitForTimeout(500); await page.click('#retSkip'); await page.waitForSelector('#ret', { state: 'hidden' });
   await sync();
   const mv = taught.find((t) => t.kind === 'moved');
   check(mv && mv.before === 'Grandpa: Order bed frame [others]' && mv.after === 'Grandpa: Order bed frame [soon]' && mv.note === 'order bed frame for grandpa', name + ': a move after a reload tells the hub ' + JSON.stringify(mv));

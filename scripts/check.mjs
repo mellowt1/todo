@@ -159,6 +159,7 @@ await step('swipe left reveals Today, Soon, Someday; tap moves with toast', asyn
   assert.equal(await r.locator('.swipe-move button[data-move="someday"]').count(), OFF.has('laneSomeday') ? 0 : 1);
   await shot(page, 'phone-move-reveal-light');
   await r.locator('.swipe-move button[data-move="soon"]').click();
+  await page.waitForSelector('#ret:not([hidden])'); await page.waitForTimeout(500); await page.click('#retSkip'); await page.waitForSelector('#ret', { state: 'hidden' }); // Soon asks for a day; closed, the task waits under Needs a date
   await until(async () => (await page.textContent('#toastText')) === 'Moved to Soon.', 3000, 'move toast');
   await until(async () => !(await openTexts(page)).includes('Pick up the parcel at the post office'), 3000, 'row to leave');
   await shot(page, 'phone-moved-toast-light');
@@ -211,6 +212,7 @@ await step('edit sheet section control moves the task', async () => {
   await page.click('#chipRow [data-k="place"]'); // Edit in one line: the place chip opens its choices
   await page.click('#editSeg button[data-section="soon"]');
   await page.click('#editClose');
+  await page.waitForSelector('#ret:not([hidden])'); await page.waitForTimeout(500); await page.click('#retSkip'); await page.waitForSelector('#ret', { state: 'hidden' }); // Soon asks for a day; closed, the task waits under Needs a date
   await page.waitForSelector('#edit', { state: 'hidden' });
   // The row collapses behind the sheet (--dur-move), which can end a frame after the sheet has left (--dur-exit).
   await until(async () => !(await openTexts(page)).includes('Buy coffee beans'), 1000, 'row to leave');

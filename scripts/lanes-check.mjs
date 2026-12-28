@@ -72,7 +72,7 @@ for (const [name, viewport, scheme] of [['lanes-phone', { width: 390, height: 84
   await page.click('.row[data-id="today0000001"] .text', { button: 'right' });
   await page.waitForSelector('.menu:not([hidden]) [data-move="build"]');
   // Someday is empty here: switched off (OFF laneSomeday) it is left out until it holds a task. Fun has one.
-  const places = OFF.has('laneSomeday') ? 'Today,Soon,Build,Fun,Others' : 'Today,Soon,Someday,Build,Fun,Others';
+  const places = OFF.has('laneSomeday') ? 'Today,Soon,People,Build' : 'Today,Soon,Someday,People,Build';
   check((await page.$$eval('.menu [data-move]', (b) => b.map((x) => x.textContent))).join() === places, name + ': the menu moves to ' + places);
   await page.click('.menu [data-move="build"]');
   await sync();
@@ -85,10 +85,10 @@ for (const [name, viewport, scheme] of [['lanes-phone', { width: 390, height: 84
   await page.waitForTimeout(400);
   check(await page.textContent('#title') === (phone ? 'Someday' : 'Build'), name + ': the title says ' + await page.textContent('#title'));
   const rows = await order(page);
-  check(JSON.stringify(rows) === JSON.stringify(phone ? ['label:Build', 'today0000001', 'build0000001', 'build0000002', 'label:Fun', 'fun000000001', 'label:Others', 'label:Ana', 'other0000002', 'label:Sam', 'other0000001', 'other0000003'] : ['today0000001', 'build0000001', 'build0000002']), name + ': the lane lists its tasks ' + JSON.stringify(rows));
-  if (phone) check((await page.textContent('.sublabel-lane span')) === '3', name + ': the Build head counts 3');
+  check(JSON.stringify(rows) === JSON.stringify(phone ? ['label:People', 'other0000002', 'other0000001', 'other0000003', 'label:Build', 'today0000001', 'build0000001', 'build0000002', 'label:The rest', 'fun000000001'] : ['today0000001', 'build0000001', 'build0000002']), name + ': the lane lists its tasks ' + JSON.stringify(rows));
+  if (phone) check((await page.locator('.sublabel-lane', { hasText: 'Build' }).locator('span').textContent()) === '3', name + ': the Build head counts 3');
   if (!phone) check((await page.textContent('.nav-item[data-section="build"] .count')) === '3', name + ': the sidebar counts Build');
-  if (phone) check((await page.textContent('.row[data-id="other0000001"] .tname')) === 'Fix the router', name + ': an Others row leaves the name to its head');
+  if (phone) check((await page.textContent('.row[data-id="other0000001"] .tname')) === 'Fix the router', name + ': a People row has the name small under the task');
   await page.screenshot({ path: file(name + '-tab'), fullPage: true });
 
   // The edit sheet: the lane group shows the lane; Soon takes it back out.
@@ -103,6 +103,8 @@ for (const [name, viewport, scheme] of [['lanes-phone', { width: 390, height: 84
   await page.click('#editClose');
   await sync();
   check(w.items.build0000002.section === 'soon', name + ': Soon takes it out of the lane');
+  check(await page.textContent('#retHead') === 'Which day?' && await page.isVisible('#retQuick'), name + ': Soon asks for a day');
+  await page.waitForSelector('#ret:not([hidden])'); await page.waitForTimeout(500); await page.click('#retSkip'); await page.waitForSelector('#ret', { state: 'hidden' }); // Soon asks for a day; closed, the task waits under Needs a date
 
   // A new task on the Someday tab lands in Someday; on the PC the Build line takes it.
   await page.waitForTimeout(5500);

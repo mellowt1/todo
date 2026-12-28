@@ -38,7 +38,7 @@ const [cr, wk] = await Promise.all([chromium.launch(), webkit.launch()]); const 
 const tab = async (p, s) => { await p.locator(`#switcher [data-section=${s}]`).click(); await p.waitForTimeout(450); };
 await Promise.all([
   (async () => {
-    const { p, errs, sent } = await open(wk, phone);
+    const { p, errs, sent, it } = await open(wk, phone);
     ok(await p.locator('#list .row .pic use').count() === 4 && await p.locator('#list .skill, #list .tbatt').count() === 0, 'Today: a picture on every task, no skills or batteries');
     ok(/ 4 to do$|, 4 to do$/.test(await p.locator('#dateLine').textContent()), 'the date and what is left under the title');
     if (!own) {
@@ -56,7 +56,14 @@ await Promise.all([
     await tab(p, 'soon'); await shot(p, 'soon'); if (own) await shot(p, 'soon-full', true);
     ok(await p.locator('.day').count() === 3 && await p.locator('.sublabel-month').count() >= 1 && await p.locator('.rep-fold').count() === 0, 'Soon: one date per day, the month when it changes, nothing folded away'); ok(await fits(p), 'Soon fits');
     if (!own) ok((await row(p, 'Send the hours').innerText()).includes('Every week'), 'a repeat in words');
-    await tab(p, 'lanes'); await shot(p, 'someday'); ok(await p.locator('#title').textContent() === 'Someday' && (await p.locator('.sublabel-lane').allTextContents()).map((x) => x.replace(/\d/g, '')).join() === 'Build,Fun,Others', 'Someday, then the lanes under their heads');
+    if (!own) {
+      ok(await p.locator('.pickday').count() === 2 && await p.locator('.sublabel', { hasText: 'Needs a date' }).count() === 1, 'Soon: tasks without a date are asked for one');
+      await row(p, 'Coffee with Sam').locator('.pickday').tap(); await p.waitForTimeout(600); await shot(p, 'day'); await p.locator('#retQuick [data-day=tomorrow]').tap(); await p.waitForTimeout(700);
+      ok(await p.locator('.pickday').count() === 1 && Object.values(it).length && await row(p, 'Coffee with Sam').locator('.pickday').count() === 0, 'Tomorrow gives it a date');
+      await row(p, 'Fix the lamp').locator('.pickday').tap(); await p.waitForTimeout(500); await p.locator('#retSomeday').tap(); await p.waitForTimeout(700); ok(await row(p, 'Fix the lamp').count() === 0, 'or it goes to Someday');
+    }
+    await tab(p, 'lanes'); await shot(p, 'someday'); ok(await p.locator('#title').textContent() === 'Someday' && (await p.locator('.sublabel-lane').allTextContents()).map((x) => x.replace(/\d/g, '')).join() === 'People,Build,The rest', 'Someday: People, Build, the rest (a task the hub still files under Fun shows there)');
+    if (!own) ok((await row(p, 'Lend the ladder').innerText()).includes('Sam') && !(await row(p, 'Lend the ladder').innerText()).includes('Sam:') && await row(p, 'Play a game with Ana').count() === 1, 'People names the person small');
     await p.locator('#fab').tap(); await p.waitForTimeout(500); ok((await p.locator('#capLabel').textContent()).endsWith('Someday'), 'a new task there goes to Someday'); await shot(p, 'add'); await p.locator('#capDone').tap(); await p.waitForTimeout(500);
     await tab(p, 'today'); if (!own) { await p.locator('#list .row .circle').first().tap(); await p.waitForTimeout(250); await shot(p, 'tick'); await p.waitForTimeout(1200); ok(await p.locator('#list .row').count() === 3 && / 3 to do$/.test(await p.locator('#dateLine').textContent()), 'a tick takes it off and the count follows'); }
     await p.locator('#moreBtn').tap(); await p.locator('#moreMenu [data-act=done]').tap(); await p.waitForTimeout(700); await shot(p, 'done');

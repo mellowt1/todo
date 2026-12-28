@@ -526,7 +526,6 @@ body.view-done .toast { bottom: var(--bottom); right: var(--gut-r); } /* no add 
 .seg:not(:has(> [aria-checked="true"], > [aria-current="page"], > [aria-selected="true"]))::before { opacity: 0; }
 .sublabel-lane { display: flex; justify-content: space-between; }
 .sublabel-lane span { font-weight: 400; }
-.sublabel-person { padding-top: 8px; font-weight: 400; font-style: italic; }
 /* Soon's repeats (2026-11-04): one quiet line at the bottom that unfolds them. */
 .sublabel-fold { padding-top: 14px; padding-bottom: 2px; margin-left: -8px; }
 .rep-fold { display: inline-flex; align-items: center; gap: 6px; min-height: var(--tap); padding: 0 8px; border: 0; border-radius: var(--r-1); background: none; font: inherit; font-weight: 400; color: var(--secondary); cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -1097,10 +1096,9 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
 [data-off~="energyDial"] :is(#energy, #sort),
 [data-off~="skillsOut"] :is(#editSkill, #skillGrid),
 [data-off~="desk"] #ask { display: none !important; }
-/* Someday and Fun with no open task (html[data-gone], app.js paintGone): out of the tabs, the
+/* Someday with no open task (html[data-gone], app.js paintGone): out of the tabs, the
    sidebar and the edit sheet's place choices. The tab bar closes up to three, its thumb with it. */
-[data-gone~="someday"] :is(#switcher, .sidebar, #editSeg) [data-section="someday"],
-[data-gone~="fun"] :is(.sidebar, #editLane) [data-section="fun"] { display: none; }
+[data-gone~="someday"] :is(#switcher, .sidebar, #editSeg) [data-section="someday"] { display: none; }
 
 /* ---------- The look of 2026-12-28 ----------
    Things 3 for the arrangement (Today and This evening, Soon by date, Someday), Tiimo for the rows (a
@@ -1175,8 +1173,7 @@ h1 { line-height: 46px; }
   padding-top: 16px; padding-bottom: 11px; font-size: 21px; line-height: 28px; font-weight: 650; letter-spacing: -0.025em; text-transform: none; color: var(--text);
 }
 .sublabel-lane span { display: none; }
-.sublabel-person { font-size: 15px; font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; padding-top: 6px; }
-.sublabel-lane + .sublabel-person { padding-top: 0; }
+.sublabel-lane:first-child { padding-top: 0; }
 
 /* The tabs hug their words; the add button stands apart at the right. */
 #switcher { --n: 3; right: auto; width: min(278px, calc(100vw - var(--gut-l) - var(--gut-r) - 72px)); height: 60px; }
@@ -1186,6 +1183,12 @@ h1 { line-height: 46px; }
 .sheet-primary, .chip-opts .seg button[aria-checked="true"], .pick-do, .card-done { background: var(--text); color: var(--bg); border-radius: var(--r-pill); }
 .sheet-title { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; }
 .pick-name { font-weight: 600; }
+.pickday { color: var(--accent-text); }
+.ret-quick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ret-quick[hidden] { display: none; }
+.ret-quick button { height: 46px; border-radius: var(--r-pill); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 500; }
+.ret-some { display: block; width: 100%; min-height: 44px; margin-top: 6px; }
+.ret-some[hidden] { display: none; }
 
 /* Done: the week and what it paid, then the days. */
 .dhead { font-size: 19px; line-height: 26px; font-weight: 650; letter-spacing: -0.02em; text-transform: none; color: var(--text); align-items: baseline; }

@@ -82,7 +82,7 @@ for (const [name, viewport, scheme] of [['week-phone', { width: 390, height: 844
   await page.waitForSelector('.row[data-id="plainsoon001"]');
   await page.waitForTimeout(500);
   const soon = (await order(page)).filter((x) => !MONTHS.test(x)).map((x) => (x.startsWith('label:This week') ? 'label:This week' : x));
-  check(JSON.stringify(soon) === JSON.stringify(['datedsoon001', 'flagsoon0002', 'label:This week', 'flagsoon0001', 'label:No date yet', 'plainsoon001']), name + ': Soon has the dates, This week, No date yet ' + JSON.stringify(soon));
+  check(JSON.stringify(soon) === JSON.stringify(['datedsoon001', 'flagsoon0002', 'label:This week', 'flagsoon0001', 'label:Needs a date', 'plainsoon001']), name + ': Soon has the dates, This week, No date yet ' + JSON.stringify(soon));
   check((await page.textContent('.sublabel-week span')) === '1 left', name + ': the group says how many are left');
   check(await page.$$eval('#list .tweek', (f) => f.map((x) => x.closest('.row').dataset.id).join()) === 'flagsoon0002', name + ': a flagged task among the dates shows its flag, the group needs none');
   await page.screenshot({ path: file(name + '-soon') });
