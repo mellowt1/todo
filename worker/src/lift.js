@@ -20,6 +20,7 @@
  *   next: { name, items: [{ name, sets, range, kg, up }] } | null,   today's weights for the routine due next
  *   nextDay: 'YYYY-MM-DD' | null,                                    the next gym day the phone worked out
  *   rotation: [name], days: [7 booleans, Monday first],
+ *   on: [7 names or null, Monday first],                             the routine due on each gym day (2026-12-28)
  *   workouts: [{ id, name, start, end, volume, sets, prs }]         newest first, at most 500
  * }
  * A gym day also puts a task in the to-do's Today, ticked by that day's workout (src/gym.js).
@@ -74,6 +75,7 @@ export function cleanSummary(s) {
     nextDay: DATE.test(s.nextDay || '') ? s.nextDay : null,
     rotation: (Array.isArray(s.rotation) ? s.rotation : []).slice(0, 12).map((n) => str(n, 60)).filter(Boolean),
     days: Array.from({ length: 7 }, (_, i) => !!(Array.isArray(s.days) && s.days[i])),
+    on: Array.from({ length: 7 }, (_, i) => (Array.isArray(s.on) && str(s.on[i], 60)) || null),
     workouts,
   };
 }
@@ -156,6 +158,14 @@ export function planDay(s, now = Date.now()) {
   return null;
 }
 
+/* The routine for that gym day. The phone's own answer (with today's weights) holds for the day it
+ * worked out; for a later one the name comes from the phone's list per weekday, without weights. */
+export function planNext(s, date) {
+  if (!date || date === s.nextDay) return s.next;
+  const name = s.on && s.on[(new Date(date + 'T12:00:00Z').getUTCDay() + 6) % 7];
+  return name && name !== (s.next && s.next.name) ? { name, items: [] } : s.next;
+}
+
 const addDays = (date, n) => { const d = new Date(date + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 
 /* Day (Odysseus) reads this to draw gym blocks: the planned day with its routine, and the
@@ -164,9 +174,9 @@ export async function liftForDay(env, now = Date.now()) {
   const st = await env.HUB_KV.get(STATE, 'json');
   if (!st || !st.summary) return { plan: null, workouts: [] };
   const s = st.summary;
-  const date = planDay(s, now);
+  const date = planDay(s, now), next = planNext(s, date);
   return {
-    plan: s.next && date ? { name: s.next.name, date } : null,
+    plan: next && date ? { name: next.name, date } : null,
     workouts: s.workouts.filter((w) => w.end > now - 14 * DAY && w.end > w.start).map(({ id, name, start, end }) => ({ id, name, start: new Date(start).toISOString(), end: new Date(end).toISOString() })),
     at: st.at,
   };
@@ -182,7 +192,8 @@ export async function handleLiftDay(request, env, json, now = Date.now()) {
 export async function liftForMorning(env, now = Date.now()) {
   const st = await env.HUB_KV.get(STATE, 'json');
   if (!st || !st.summary) return null;
-  const s = { ...st.summary, nextDay: planDay(st.summary, now) };
+  const nextDay = planDay(st.summary, now);
+  const s = { ...st.summary, next: planNext(st.summary, nextDay), nextDay };
   const today = local(now).date;
   const monday = mondayOf(today);
   const weekDone = new Set(s.workouts.filter((w) => local(w.start).date >= monday).map((w) => local(w.start).date)).size;

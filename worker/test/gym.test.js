@@ -28,6 +28,22 @@ test('a planned gym day makes one Today task with the routine due next', () => {
   );
 });
 
+test('another routine put on today renames the open task, not one Paul wrote himself', () => {
+  const doc = (text, done = false) => ({ items: { gym20261105: { id: 'gym20261105', text, section: 'today', done, doneAt: done ? NOW : null, updatedAt: NOW - H, pos: NOW - H } }, tombs: {} });
+  const chest = lift({ next: { name: 'Chest', items: [] }, nextDay: TODAY });
+  const ops = gymOps(doc('Gym: Back · 2026-11-05'), chest, NOW);
+  assert.deepEqual(ops.map((o) => [o.op, o.item.id, o.item.text]), [['upsert', 'gym20261105', 'Gym: Chest · 2026-11-05']]);
+  assert.deepEqual(gymOps(doc('Gym: Chest · 2026-11-05'), chest, NOW), []);
+  assert.deepEqual(gymOps(doc('Gym: Back with Sam · 2026-11-05'), chest, NOW), []);
+  assert.deepEqual(gymOps(doc('Gym: Back · 2026-11-05', true), chest, NOW), []);
+});
+
+test('Lift not opened since the last gym day: the name comes from the weekday', () => {
+  const on = [null, null, null, 'Chest', null, null, null];
+  assert.equal(gymOps(empty(), lift({ nextDay: '2026-11-04', on }), NOW)[0].item.text, 'Gym: Chest · 2026-11-05');
+  assert.equal(gymOps(empty(), lift({ nextDay: TODAY, on }), NOW)[0].item.text, 'Gym: Back · 2026-11-05');
+});
+
 test('no task on a day that is not a gym day, or with no gym days set', () => {
   assert.deepEqual(gymOps(empty(), lift({ days: [true, false, false, false, false, false, false] }), NOW), []);
   assert.deepEqual(gymOps(empty(), lift({ days: Array(7).fill(false) }), NOW), []);

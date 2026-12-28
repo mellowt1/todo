@@ -29,7 +29,7 @@ import { listEvents } from './events.js';
 import { JOBS, lastBeats } from './health.js';
 import { WEEK_PREFIX as MIRROR_PREFIX } from './mirror.js';
 import { CORRECTIONS, KEPT_KEY } from './lessons.js';
-import { planDay } from './lift.js';
+import { planDay, planNext } from './lift.js';
 import { maskSecrets } from './mask.js';
 import { readUsage } from './views.js';
 
@@ -112,7 +112,7 @@ export function liftPart(st, now) {
   return {
     at: st.at || null,
     last: workouts.slice(0, 3).map((w) => ({ name: clip(w.name, 60), date: local(w.start).date })),
-    next: s.next && s.next.name ? clip(s.next.name, 60) : null,
+    next: planNext(s, planDay(s, now))?.name ? clip(planNext(s, planDay(s, now)).name, 60) : null,
     nextDay: planDay(s, now),
   };
 }

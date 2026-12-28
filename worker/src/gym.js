@@ -5,6 +5,7 @@
  * Today: "Gym: <the routine due next> · <date>". Its id is "gym" + the date, so the cron and the
  * Lift sync never make two, and a task Paul deleted is never made again.
  *   - A workout logged in Lift that day ticks it (the tick time is the workout's end).
+ *   - Another routine put on today in Lift: the open task takes its name (2026-12-28).
  *   - A gym day that passed with no workout: its task goes away; Lift rolls the plan forward.
  *   - Ticked here, it pays Woodcutting like any task; Strength comes from Lift itself.
  * Day already draws gym days from Lift, so src/dayplan.js leaves these tasks out.
@@ -12,7 +13,7 @@
 
 import { local } from './morning.js';
 import { cleanOp, MAX_TEXT } from './todo.js';
-import { planDay } from './lift.js';
+import { planDay, planNext } from './lift.js';
 
 export const GYM_ID = /^gym(\d{4})(\d{2})(\d{2})$/;
 export const gymId = (date) => 'gym' + date.replace(/-/g, '');
@@ -40,9 +41,12 @@ export function gymOps(doc, s, now) {
 
   // Today's task, when today is a planned gym day with no workout yet.
   if (s.days.some(Boolean) && planDay(s, now) === today && !worked.has(today)) {
-    const id = gymId(today);
-    if (!doc.items[id] && doc.tombs[id] === undefined) {
-      ops.push({ op: 'upsert', item: { id, text: gymText(s.next && s.next.name, today), section: 'today', done: false, doneAt: null, updatedAt: now, pos: now } });
+    const id = gymId(today), next = planNext(s, today), text = gymText(next && next.name, today), have = doc.items[id];
+    // Only a text this file wrote is changed: one of Lift's routines, nothing added by Paul.
+    const ours = have && [...(s.rotation || []), null].some((n) => gymText(n, today) === have.text);
+    if (ours && !have.done && have.text !== text) ops.push({ op: 'upsert', item: { ...have, text, updatedAt: at(have) } });
+    if (!have && doc.tombs[id] === undefined) {
+      ops.push({ op: 'upsert', item: { id, text, section: 'today', done: false, doneAt: null, updatedAt: now, pos: now } });
     }
   }
   return ops.map((o) => cleanOp(o, now)).filter(Boolean);
