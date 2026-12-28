@@ -212,3 +212,38 @@ test('backup guard: a refused backup still saves the summary, pays Strength and 
   assert.equal((await post(e, { summary: summary([]), backup: bk(1) })).status, 200);
   assert.equal(e.HUB_KV.m.get('lift:backup:prev'), 'not json');
 });
+
+test('changes: Claude Desktop puts them in, the phone takes them and answers once', async () => {
+  const e = env();
+  await call(e, CODE, 'POST', { summary: summary([w('a', 'Back', SUN - DAY)]) });
+  const add = { op: 'add', routine: 'r1', item: { exId: 'face-pull', sets: 3, lo: 12, hi: 15, junk: 1 }, after: 'db:Pullups' };
+  const made = { op: 'new', routine: 'r9', name: 'Legs', items: [{ exId: 'c-x', sets: 3, target: '40 s' }], make: [{ id: 'c-x', name: 'Wall Sit', muscle: 'Quads', equip: 'Bodyweight', kind: 't' }] };
+  const put = await (await call(e, CODE + '/changes', 'POST', { changes: [add, made] })).json();
+  assert.equal(put.ids.length, 2);
+  let got = await (await call(e, CODE + '/changes')).json();
+  assert.deepEqual(got.waiting.map((c) => [c.id, c.op]), [[put.ids[0], 'add'], [put.ids[1], 'new']], 'oldest first');
+  assert.deepEqual(got.waiting[0].item, { exId: 'face-pull', sets: 3, lo: 12, hi: 15 });
+  assert.equal(got.latest, SUN - DAY);
+  const say = (state, note) => call(e, CODE + '/changes', 'POST', { answers: [{ id: put.ids[0], state, note }] });
+  await say('done');
+  await say('failed', 'too late');
+  got = await (await call(e, CODE + '/changes')).json();
+  assert.deepEqual([got.waiting.length, got.recent[0].state], [1, 'done'], 'the first answer stands');
+  await say('undone');
+  got = await (await call(e, CODE + '/changes')).json();
+  assert.equal(got.recent[0].state, 'undone');
+});
+
+test('changes: only known shapes, only with the code', async () => {
+  const e = env();
+  const bad = [
+    { op: 'wipe', routine: 'r1' }, { op: 'add', routine: 'r1' }, { op: 'add', routine: 'r1', item: { exId: 'x', sets: 99 } },
+    { op: 'add', routine: 'r1', item: { exId: 'x', sets: 3, lo: 12, hi: 8 } }, { op: 'add', routine: 'r1', item: { exId: '<b>', sets: 3 } },
+    { op: 'edit', routine: 'r1', exId: 'x' }, { op: 'new', routine: 'r1', name: 'Legs', items: [] },
+    { op: 'add', routine: 'r1', item: { exId: 'x', sets: 3 }, make: [{ id: 'bench-bb', name: 'Mine', muscle: 'Chest', equip: 'Barbell', kind: 'wr' }] },
+  ];
+  for (const c of bad) assert.equal((await call(e, CODE + '/changes', 'POST', { changes: [c] })).status, 400, JSON.stringify(c));
+  assert.equal((await call(e, CODE + '/changes', 'POST', { changes: Array(21).fill({ op: 'remove', routine: 'r1', exId: 'x' }) })).status, 400);
+  assert.equal((await call(e, 'zzzzzzzz23456789/changes')).status, 404);
+  assert.deepEqual((await (await call(e, CODE + '/changes')).json()).waiting, []);
+});

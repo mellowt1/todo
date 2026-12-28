@@ -12,6 +12,7 @@
  *   GET  /api/lift/:code/backup  -> the backup as the phone sent it
  *   POST /api/lift/:code/ask     -> Claude suggests exercises (src/lift-ask.js)
  *   POST/GET /api/lift/:code/hr  heart-rate samples from the iPhone Shortcut (src/lift-hr.js)
+ *   GET/POST /api/lift/:code/changes  routine changes from Claude Desktop, for the phone (src/lift-changes.js)
  *   Morning's block (liftForMorning) -> { next, nextDay, today, week, last, at }
  *   GET  /api/hub/lift/day       Bearer HUB_SECRET_DAY -> { plan: { name, date } | null, workouts: [{ id, name, start, end }], at }  for Day's gym blocks
  *
@@ -32,6 +33,7 @@ import { grant, XP } from './hiscores.js';
 import { cleanEvent, putEvent } from './events.js';
 import { handleLiftAsk } from './lift-ask.js';
 import { handleLiftHr } from './lift-hr.js';
+import { handleLiftChanges } from './lift-changes.js';
 import { gymCron } from './gym.js';
 
 const STATE = 'lift:state';
@@ -214,6 +216,10 @@ export async function handleLift(request, env, rest, json, now = Date.now()) {
   }
   if (rest[1] === 'ask') return handleLiftAsk(request, env, json, now);
   if (rest[1] === 'hr') return handleLiftHr(request, env, json, now);
+  if (rest[1] === 'changes') {
+    const st = await env.HUB_KV.get(STATE, 'json');
+    return handleLiftChanges(request, env, json, st?.summary?.workouts?.[0]?.start || 0, now);
+  }
   if (rest.length === 2) return json({ error: 'not found' }, request, 404);
   if (request.method === 'GET') {
     const st = await env.HUB_KV.get(STATE, 'json');
