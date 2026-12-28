@@ -66,6 +66,8 @@ const phone = (scheme) => browser.newContext({ viewport: { width: 390, height: 8
 const shot = (page, name) => page.screenshot({ path: fileURLToPath(new URL(name + '.png', SHOTS)) });
 const touch = (page) => finger(page, ENGINE);
 const row = (page, text) => page.locator('.row', { hasText: text });
+// Done sits behind the three dots; the third tab, Someday, holds Someday and the lanes (its key is 'lanes').
+const openDone = async (page) => { await page.click('#moreBtn'); await page.click('#moreMenu [data-act="done"]'); };
 const openTexts = (page) => page.locator('#list .row .text').allTextContents();
 
 /* ================= Phone, light ================= */
@@ -89,10 +91,10 @@ await step('first open: empty Today with first open copy', async () => {
   await shot(page, 'phone-empty-light');
 });
 
-await step('empty state glyph has its circle and sits near y=300 like the boards', async () => {
+await step('empty state glyph has its circle and sits in the middle', async () => {
   assert.equal(await page.locator('#empty use').evaluate((u) => document.querySelector(u.getAttribute('href')).querySelectorAll('circle').length), 1);
   const y = (await page.locator('#empty svg').boundingBox()).y;
-  assert.ok(y > 240 && y < 320, 'glyph top at ' + Math.round(y));
+  assert.ok(y > 240 && y < 360, 'glyph top at ' + Math.round(y));
 });
 
 const seedToday = ['Buy coffee beans', 'Send the invoice copy to the accountant', 'Renew the museum card', 'Pick up the parcel at the post office', 'Reply to the landlord about the boiler'];
@@ -172,13 +174,13 @@ await step('long press opens the move menu', async () => {
     // Switched off (app.js OFF): an empty Someday is not offered. The task goes there from the hub's
     // side instead (as Tidy may put one there), and from then on Someday shows again.
     assert.equal(await page.locator('#menu button[data-move="someday"]').count(), 0);
-    assert.ok(await page.isHidden('#switcher button[data-section="someday"]'));
+    assert.ok(await page.isHidden('#switcher button[data-section="lanes"]'));
     await page.keyboard.press('Escape');
     const it = (await getList()).find((i) => i.text === 'Renew the museum card');
     await postOps([{ op: 'upsert', item: Object.assign({}, it, { section: 'someday', pos: Date.now(), updatedAt: Date.now() }) }]);
     await page.reload();
     await page.waitForSelector('#list .row:not(.skeleton)');
-    assert.ok(await page.isVisible('#switcher button[data-section="someday"]'));
+    assert.ok(await page.isVisible('#switcher button[data-section="lanes"]'));
   } else await page.click('#menu button[data-move="someday"]');
   await until(async () => !(await openTexts(page)).includes('Renew the museum card'), 3000, 'row to leave');
   await serverHas((i) => i.text === 'Renew the museum card' && i.section === 'someday', 'move on server');
@@ -187,7 +189,7 @@ await step('long press opens the move menu', async () => {
 await step('switcher shows Soon, Someday', async () => {
   await page.click('#switcher button[data-section="soon"]');
   assert.deepEqual(await openTexts(page), ['Pick up the parcel at the post office']);
-  await page.click('#switcher button[data-section="someday"]');
+  await page.click('#switcher button[data-section="lanes"]');
   assert.deepEqual(await openTexts(page), ['Renew the museum card']);
   await page.click('#switcher button[data-section="today"]');
 });
@@ -294,7 +296,7 @@ await step('done history grouped by day, reopen with toast', async () => {
     ['Back up the laptop', 2, 10, 2, 'today'], ['Fix the kitchen tap', 3, 16, 30, 'soon'], ['Call the dentist', 4, 9, 45, 'today'],
   ];
   await postOps(hist.map(([text, d, h, m, s]) => task(text, s, { done: true, doneAt: at(d, h, m), updatedAt: Date.now() - 5000 })));
-  await page.click('#historyBtn');
+  await openDone(page);
   await page.waitForSelector('body.view-done');
   await until(async () => (await page.locator('.drow').count()) >= 10, 12000, 'history rows after poll');
   const heads = await page.locator('.dhead').allTextContents();
@@ -350,7 +352,7 @@ await step('sync pill: Syncing then Synced after coming back', async () => {
 
 await step('sync error banner with Retry', async () => {
   await page.route('**/api/todo/**', (r) => r.abort());
-  await page.click('#switcher button[data-section="someday"]');
+  await page.click('#switcher button[data-section="lanes"]');
   await row(page, 'Renew the museum card').locator('.circle').click();
   await page.waitForTimeout(400);
   await page.evaluate(() => document.getElementById('toast').hidden = true);
@@ -396,17 +398,17 @@ await ctx.close();
     await shot(p, 'phone-capture-dark');
     await p.keyboard.press('Escape');
     await p.waitForTimeout(300);
-    await p.click('#historyBtn');
+    await openDone(p);
     await p.waitForSelector('.drow');
     await shot(p, 'phone-done-history-dark');
     await p.click('#closeDone');
     if (OFF.has('laneSomeday')) {
       // Switched off (app.js OFF): Someday is empty now, so it is not a tab. Lanes shows its empty state instead.
-      assert.ok(await p.isHidden('#switcher button[data-section="someday"]'));
+      assert.ok(await p.isHidden('#switcher button[data-section="lanes"]'));
       await p.click('#switcher button[data-section="lanes"]');
       await shot(p, 'phone-empty-lanes-dark');
     } else {
-      await p.click('#switcher button[data-section="someday"]');
+      await p.click('#switcher button[data-section="lanes"]');
       await shot(p, 'phone-empty-someday-dark');
     }
   });

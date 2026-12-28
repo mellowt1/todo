@@ -13,7 +13,10 @@
   /* Switched off (Paul, 2026-12-06: "hide from UI, keep data"). Nothing is deleted: the code, the hub
    * routes and the data all stay. To bring a feature back, take its name out of this list.
    * app.css hides the entry points ([data-off~="name"]); the guards marked OFF stop it opening itself. */
-  const OFF = new Set(['desk', 'dread', 'restless', 'archive', 'letters', 'energyDial', 'slayer', 'weekFlag', 'laneFun', 'laneSomeday']);
+  const OFF = new Set(['desk', 'dread', 'restless', 'archive', 'letters', 'energyDial', 'slayer', 'weekFlag', 'laneFun',
+    // The look of 2026-12-28 (Things 3 + Tiimo, his pick A): no energy in the edit sheet, no folds in
+    // Soon (every date shows), and the RuneScape skills and XP on the Done page only.
+    'energy', 'folds', 'skillsOut']);
   document.documentElement.dataset.off = [...OFF].join(' ');
 
   const SECTIONS = ['today', 'soon', 'someday'];
@@ -26,9 +29,12 @@
   const FOR_WHOM = /^(\p{Lu}[\p{L}'-]{1,23}): /u;
   const personOf = (it) => { const m = it.text.match(FOR_WHOM); return m && !NOT_A_PERSON.has(m[1]) ? m[1] : ''; };
   const PLACES = SECTIONS.concat(LANES); // everywhere a task can be
-  const LABEL = { today: 'Today', soon: 'Soon', someday: 'Someday', done: 'Done', lanes: 'Lanes', build: 'Build', fun: 'Fun', others: 'Others' };
-  // Where a new task lands: the section on screen, or the first lane on the Lanes tab.
-  const addTo = () => (ui.section === 'lanes' ? LANES[0] : ui.section);
+  const LABEL = { today: 'Today', soon: 'Soon', someday: 'Someday', done: 'Done', lanes: 'Someday', build: 'Build', fun: 'Fun', others: 'Others' };
+  // The phone's third tab, Someday, holds Someday itself and then the lanes under their heads
+  // (2026-12-28). Its key is still 'lanes'. The PC sidebar keeps a line for each.
+  const LATER = ['someday'].concat(LANES);
+  // Where a new task lands: the section on screen; Someday from the phone's Someday tab.
+  const addTo = () => (ui.section === 'lanes' ? 'someday' : ui.section);
   // Fun and Someday, when OFF: gone from the tabs, the sidebar and every place picker while they
   // hold no open task. One with a task in it (Tidy may still put one there) shows, so a task is
   // never out of sight; so does the one on screen.
@@ -41,7 +47,7 @@
     gonePlaces = new Set(Object.keys(HIDE_EMPTY).filter((s) => OFF.has(HIDE_EMPTY[s]) && !keep.has(s) && s !== ui.section));
     document.documentElement.dataset.gone = [...gonePlaces].join(' ');
   }
-  const EMPTY = { today: 'Nothing for today.', soon: 'Nothing coming up.', someday: 'Nothing for someday.', lanes: 'Nothing in the lanes.', build: 'No app ideas waiting.', fun: 'Nothing fun lined up yet.', others: 'Nothing for other people.' };
+  const EMPTY = { today: 'Nothing for today.', soon: 'Nothing coming up.', someday: 'Nothing for someday.', lanes: 'Nothing for someday.', build: 'No app ideas waiting.', fun: 'Nothing fun lined up yet.', others: 'Nothing for other people.' };
   const LEVELS = ['wired', 'normal', 'drained'];
   const LNAME = { wired: 'Wired', normal: 'Normal', drained: 'Drained' };
   const FILL = { wired: 12.75, normal: 7.45, drained: 2.65 }; // of the 12.75 inside the kit battery
@@ -400,7 +406,7 @@
   // Soon: a repeating task folds away under one quiet "3 repeats" line at the bottom (2026-11-04).
   // It is not waiting on Paul, so it is not counted either; the hub still brings each one into
   // Today on its day. A This week flag keeps it in the list.
-  const folds = (it) => it.section === 'soon' && !!(it.repeat && it.repeat.every) && it.week !== true;
+  const folds = (it) => !OFF.has('folds') && it.section === 'soon' && !!(it.repeat && it.repeat.every) && it.week !== true;
   let repsOpen = false; // the fold, open or shut; shut again on each launch
   // On the calendar (Paul, 2026-11-04): a dated task Day has confirmed (cal, set by the hub,
   // worker/src/dayplan.js) waits behind one quiet "2 on the calendar" line until CAL_NEAR_DAYS
@@ -410,17 +416,37 @@
   // keeps it in the list.
   const CAL_NEAR_DAYS = 2;
   function onCal(it) {
-    if (it.section !== 'soon' || !it.cal || it.week === true || folds(it)) return false;
+    if (OFF.has('folds') || it.section !== 'soon' || !it.cal || it.week === true || folds(it)) return false;
     const d = new Date(now());
     d.setDate(d.getDate() + CAL_NEAR_DAYS);
     const near = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
     return it.cal > near && nameParts(it).due === it.cal;
   }
+  /* This evening (2026-12-28): a part of Today that Paul puts tasks in himself. It belongs to the day,
+   * so it is empty again tomorrow, and it lives on this device: the hub knows only Today. */
+  let eves = store.get('todo.eve') || {};
+  const eveIds = () => (eves.day === ymd(new Date(now())) && Array.isArray(eves.ids) ? eves.ids : []);
+  const isEve = (it) => !it.done && it.section === 'today' && eveIds().includes(it.id);
+  function markEve(id, on) {
+    eves = { day: ymd(new Date(now())), ids: eveIds().filter((x) => x !== id).concat(on ? [id] : []) };
+    store.set('todo.eve', eves);
+  }
+  function setEve(id, on, withToast = true) {
+    const it = items[id];
+    if (!it || it.done) return;
+    const was = isEve(it);
+    const prev = Object.assign({}, it);
+    markEve(id, on);
+    if (it.section !== 'today') moveTo(id, 'today', false); else render();
+    if (!withToast || was === on) return;
+    if (prev.section !== 'today') teachMove(id);
+    toast(on ? 'Moved to This evening.' : 'Moved to Today.', () => { markEve(id, was); if (prev.section !== 'today') upsert(prev); else render(); }, id);
+  }
   let calOpen = false; // like repsOpen
   const tail = (it) => (folds(it) ? 2 : onCal(it) ? 1 : 0); // Soon's folds, last: calendar, then repeats
   const countIn = (section) => openIn(section).filter((it) => !tail(it)).length;
   function openIn(section) {
-    if (section === 'lanes') return LANES.flatMap((l) => openIn(l)); // grouped, lane by lane
+    if (section === 'lanes') return LATER.flatMap((l) => openIn(l)); // grouped, lane by lane
     const rows = Object.values(items).filter((i) => !i.done && i.section === section);
     if (section === 'someday') return rows.sort((a, b) => b.pos - a.pos);
     const d = new Date(now());
@@ -429,8 +455,8 @@
       const k = dueKey(it);
       return [it.id, k && (section !== 'today' || k < end) ? k : null]; // Soon and the lanes: every date
     }));
-    // Soon: "this week" tasks first (2026-10-21), sorted the same way among themselves.
-    const wk = (it) => (section === 'soon' && it.week === true ? 0 : 1);
+    // Soon: the dates first; of the tasks without one, those flagged "this week" lead.
+    const wk = (it) => (section === 'soon' && it.week === true && !key.get(it.id) ? 0 : 1);
     // Today: a task whose day has passed is pinned on top (Phase 3), oldest first, until it is done or
     // moved; then an appointment with no date yet (2026-11-04), so it is seen until it has one.
     // A chase that is due comes next (Phase 3), as on the kit's Today.
@@ -438,15 +464,16 @@
     const pin = (it) => (section !== 'today' ? 3 : (key.get(it.id) || '~').slice(0, 10) < day ? 0 : chaseOf(it) ? 1 : undatedAppt(it) ? 2 : 3);
     // Others: person by person (A to Z, no name last), each person's tasks sorted as usual.
     const who = (it) => (section === 'others' ? personOf(it).toLowerCase() || '￿' : '');
+    const eve = (it) => (section === 'today' && isEve(it) ? 1 : 0); // This evening comes after the day
     return rows.sort((a, b) => {
+      if (eve(a) !== eve(b)) return eve(a) - eve(b);
       if (who(a) !== who(b)) return who(a) < who(b) ? -1 : 1;
       if (pin(a) !== pin(b)) return pin(a) - pin(b);
-      if (wk(a) !== wk(b)) return wk(a) - wk(b);
       if (tail(a) !== tail(b)) return tail(a) - tail(b); // the folded ones last, under their lines
       const ka = key.get(a.id), kb = key.get(b.id);
       if (ka && kb) return ka < kb ? -1 : ka > kb ? 1 : b.pos - a.pos;
       if (ka || kb) return ka ? -1 : 1;
-      return b.pos - a.pos;
+      return wk(a) - wk(b) || b.pos - a.pos;
     });
   }
 
@@ -552,7 +579,7 @@
       if (!d || !it || it.done || it.text !== typed) return;
       // Tidy also guesses the energy the task takes; it shows outlined until Paul confirms it.
       const guess = LEVELS.includes(d.energy) && !it.energy && !it.energyGuess ? { energyGuess: d.energy } : null;
-      const may = on === 'today' ? PLACES : on === 'lanes' ? LANES : [];
+      const may = on === 'today' ? PLACES : on === 'lanes' ? LATER : [];
       const was = it.appt === true;
       const appt = typeof d.appt === 'boolean' ? d.appt : was;
       const text = d.changed && d.text ? d.text : it.text;
@@ -636,7 +663,7 @@
     const prev = Object.assign({}, it);
     const at = now();
     const row = byId(id);
-    if (row && view === 'list') xpDrop(row, pays(it, at));
+    if (row && view === 'list' && !OFF.has('skillsOut')) xpDrop(row, pays(it, at));
     tap();
     upsert(Object.assign({}, it, { done: true, doneAt: at }, it.week ? { week: null } : {})); // done takes the flag off; Undo puts it back
     // The task with the timer: the hub hears it is done, and Undo lets the timer run on.
@@ -924,6 +951,7 @@
    * id is fixed by the series and the date, so the hub's back-up never makes a second one. Bins
    * ("every: bins") come from the hub's bin calendar, never from here. */
   const REPEAT_STEP = { week: 7, '2weeks': 14 };
+  const REPEAT_WORDS = { week: 'Every week', '2weeks': 'Every 2 weeks', month: 'Every month' };
   const REPEAT_LABEL = { week: 'Weekly', '2weeks': '2 weeks', month: 'Monthly' };
   const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   const plusDays = (date, n) => new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10) + n)).toISOString().slice(0, 10);
@@ -1040,13 +1068,19 @@
   const skillSlot = (it) => { const ps = paysAt(it); return '<span class="tskill" title="' + paysTitle(ps) + '">' + skillImg(ps[0].skill) + '</span>'; };
   // withSkill false: the caller puts the skill in a column of its own (Done rows).
   function textHtml(it, withSkill = true) {
+    if (OFF.has('skillsOut')) withSkill = false;
     const p = nameParts(it);
     const w = chaseOf(it);
     let meta = '';
-    if (it.week === true && !it.done && it.section !== 'soon') meta += WEEK_ICON; // Soon has its group
-    if (it.repeat && !it.done) meta += REPEAT_ICON;
-    if (p.due) { const d = dueLabel(p.due); meta += '<span class="tdue' + (it.done ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + d.words + (p.time ? ' ' + p.time : '') + '</span>'; }
+    if (it.week === true && !it.done && (it.section !== 'soon' || dueKey(it))) meta += WEEK_ICON; // Soon's undated ones have their group
+    // An open row's line under the name says what the page does not: in Soon the day stands at the left (a day that has passed does not).
+    if (p.due && !it.done) {
+      const d = dueLabel(p.due);
+      const said = it.section === 'soon' && d.state !== ' late' ? '<span class="sr-only">' + d.words + ' </span>' + (p.time || '') : d.state === ' now' ? p.time || '' : d.words + (p.time ? ' ' + p.time : '');
+      if (said) meta += '<span class="tdue' + (d.state === ' now' ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + said + '</span>';
+    } else if (p.due) { const d = dueLabel(p.due); meta += '<span class="tdue' + (it.done ? '' : d.state) + '" title="' + p.due + (p.time ? ' ' + p.time : '') + '">' + d.words + (p.time ? ' ' + p.time : '') + '</span>'; }
     else if (undatedAppt(it)) meta += '<span class="tdue nodate" title="An appointment: write its day in the task">No date yet</span>';
+    if (it.repeat && !it.done && REPEAT_WORDS[it.repeat.every]) meta += '<span class="trep">' + REPEAT_WORDS[it.repeat.every] + '</span>';
     // The confirmed energy level, a small battery (a guess shows only in the edit sheet).
     if (withSkill && !it.done && !w && LEVELS.includes(it.energy)) meta += '<span class="tbatt" title="' + LNAME[it.energy] + ' energy">' + battSvg(it.energy, LNAME[it.energy] + ' energy') + '</span>';
     // One slot at the right: the skill the task pays most into (a letter's Defence, an Apply's Slayer).
@@ -1089,15 +1123,60 @@
       '<svg class="ic" width="20" height="20"><use href="#i-link"/></svg></a>';
   }
 
-  function rowHtml(it, enter) {
-    const moves = SECTIONS.filter(placeShown).map((s) =>
+  /* Pictures (2026-12-28, after Tiimo and Day): each task has a round picture in one of five soft
+   * colours, read from its words, then from the skill Tidy gave it. A plain one says less but is never
+   * wrong, so each rule asks for a whole word. Dutch, Spanish and English. First match wins. */
+  const PICS = [
+    [/^(apply|sollicit\w*)\b/i, 'work', 'yellow'],
+    [/\b(gym|stretch\w*|workout|swim|sauna|run|hardlopen|sporten|yoga)\b/i, 'barbell', 'orange'],
+    [/\b(wi-?fi|internet\w*|router|modem)\b/i, 'wifi', 'teal'],
+    [/\b(coffee|koffie|caf[eé])(?!\w)/i, 'coffee', 'orange'],
+    [/\b(lunch|dinner|diner|breakfast|brunch|ontbijt|uit eten|borrel|drinks|restaurant|cena|cook|koken)\b/i, 'fork', 'green'],
+    [/\b(dentist|tandarts|huisarts|doctor|dokter|hospital|ziekenhuis|psycholog\w*|psychiat\w*|therap\w*|fysio\w*|physio\w*|vaccin\w*|pharmacy|apotheek|m[eé]dico)\b/i, 'aid', 'teal'],
+    [/\b(haircut|kapper|barber|hairdresser)\b/i, 'scissors', 'plum'],
+    [/\b(flight|vlucht|airport|schiphol|vuelo)\b/i, 'fly', 'teal'],
+    [/\b(train|trein|intercity|eurostar)\b/i, 'train', 'teal'],
+    [/\b(bins?|vuilnis|afval|container|gft|trash|rubbish)\b/i, 'trash', 'green'],
+    [/\b(clean\w*|hoover|vacuum|mop|schoonma\w*|stofzuig\w*|dweil\w*|laundry|dishes|toilet|bathroom)\b/i, 'broom', 'yellow'],
+    [/\b(vet|dierenarts|cats?|kittens?|litter|dog|hond|kat|katten)\b/i, 'paw', 'plum'],
+    [/\b(bike|bicycle|fiets\w*|vanmoof)\b/i, 'bike', 'plum'],
+    [/\b(birthday|verjaardag|cumplea\S*)(?!\w)/i, 'cake', 'plum'],
+    [/\b(invest\w*|stocks|beleggen|savings|sparen)\b/i, 'chart', 'green'],
+    [/\b(tax|taxes|belasting\w*)\b/i, 'calc', 'teal'],
+    [/\b(house|home|rent|huur|landlord|verhuurder|verhuiz\w*|viewing|bezichtiging)\b/i, 'house', 'teal'],
+    [/\b(groceries|boodschappen|supermarket|shopping|buy|kopen|order|bestellen|aldi|jumbo|lidl)\b/i, 'cart', 'green'],
+    [/\b(pay|betaal|betalen|claim|declaratie|invoice|factuur|bill|rekening|refund)\b/i, 'receipt', 'teal'],
+    [/\b(credit|bank|console|subscription)\b/i, 'card', 'teal'],
+    [/\b(phone|call|bel|bellen|llamar)\b/i, 'phone', 'teal'],
+    [/\b(send|sturen|stuur|submit|indienen|post|email|e-mail|mail|reply|chase)\b/i, 'plane', 'teal'],
+    [/\b(meeting|overleg|interview|presentation|workshop|1:1|stand-?up|teams)\b/i, 'users', 'yellow'],
+    [/\b(play|game|games|minecraft|runescape)\b/i, 'game', 'plum'],
+    [/\b(website|site|app|code|laptop|computer)\b/i, 'laptop', 'teal'],
+    [/\b(art|draw|paint|sketch|design)\b/i, 'brush', 'plum'],
+    [/\b(read|book|study|lezen|boek)\b/i, 'book', 'teal'],
+  ];
+  const SKILL_PIC = { slayer: ['work', 'yellow'], defence: ['receipt', 'teal'], thieving: ['card', 'teal'], herblore: ['aid', 'teal'], construction: ['wrench', 'yellow'], smithing: ['laptop', 'teal'], crafting: ['brush', 'plum'], cooking: ['fork', 'green'], farming: ['plant', 'green'], sailing: ['fly', 'teal'], magic: ['book', 'teal'], runecraft: ['book', 'teal'], firemaking: ['users', 'orange'] };
+  function picHtml(it) {
+    const words = nameParts(it).name.replace(FOR_WHOM, (m, who) => (NOT_A_PERSON.has(who) ? m : ''));
+    const hit = PICS.find(([re]) => re.test(words));
+    const [pic, tone] = hit ? hit.slice(1) : SKILL_PIC[it.skill] || (it.appt === true ? ['users', 'yellow'] : ['list', 'teal']);
+    return '<span class="pic t-' + tone + '" aria-hidden="true"><svg width="23" height="23"><use href="#p-' + pic + '"/></svg></span>';
+  }
+
+  // day: in Soon, the date column at the left, on the first task of each day.
+  function rowHtml(it, enter, day) {
+    // A task in Today can go to the evening and back; elsewhere the first button is Today.
+    const eve = it.section === 'today' ? '<button data-eve>' + (isEve(it) ? 'Daytime' : 'Evening') + '</button>' : '';
+    const moves = eve + SECTIONS.filter(placeShown).filter((s) => !(eve && s === 'today')).map((s) =>
       '<button data-move="' + s + '"' + (s === it.section ? ' aria-current="true" tabindex="-1"' : '') + '>' + LABEL[s] + '</button>').join('');
     const w = chaseOf(it);
-    return '<li class="row' + (enter ? ' enter' : '') + (w ? ' chase' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
+    return '<li class="row' + (enter ? ' enter' : '') + (w ? ' chase' : '') + (day !== undefined ? ' dated' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
+      (day || '') +
       '<div class="swipe-done" aria-hidden="true"><svg class="ic ic-2" width="24" height="24"><use href="#i-check"/></svg></div>' +
       '<div class="swipe-move"><span class="move-group">' + moves + '</span></div>' +
       '<div class="row-inner">' +
       '<button class="circle" aria-label="Mark done" aria-describedby="t-' + it.id + '"><svg class="ic ic-2" width="16" height="16"><use href="#i-check"/></svg></button>' +
+      picHtml(it) +
       '<div class="text" id="t-' + it.id + '" role="button">' + textHtml(it) + '</div>' +
       linkHtml(it) +
       (w ? '<button class="wsnooze" data-snooze="' + esc(w.id) + '" aria-label="Snooze ' + SNOOZE_DAYS + ' days" aria-describedby="t-' + it.id + '">Snooze ' + SNOOZE_DAYS + ' d</button>' : '') +
@@ -1152,7 +1231,7 @@
     const xp = xpSum(doneSince(m).flatMap(paysAt));
     if (!$('progressN')) $('progressText').innerHTML = '<span id="progressN" class="roll"></span><span id="progressRest"></span>';
     rollTo($('progressN'), String(ticked));
-    $('progressRest').textContent = ' of ' + total + ' done' + (xp ? ' · ' + fmt(xp) + ' XP today' : '');
+    $('progressRest').textContent = ' of ' + total + ' done' + (xp && !OFF.has('skillsOut') ? ' · ' + fmt(xp) + ' XP today' : '');
     $('progressFill').style.transform = 'scaleX(' + (ticked / total).toFixed(3) + ')';
   }
 
@@ -1213,10 +1292,17 @@
     document.body.classList.toggle('view-list', view === 'list');
     $('title').textContent = view === 'done' ? 'Done' : LABEL[ui.section];
     document.title = view === 'done' ? 'Done' : 'To-do';
-    // Today's date above the title (kit v2), Today only.
+    // One line under the title: Today's date and what is left, Soon's count, nothing pressing in Someday.
     const dl = $('dateLine');
-    dl.hidden = !(view === 'list' && ui.section === 'today');
-    if (!dl.hidden) { const d = new Date(now()); dl.textContent = DAYNAME[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHNAME[d.getMonth()]; }
+    dl.hidden = view !== 'list' || !loaded;
+    if (!dl.hidden) {
+      const n = openIn(ui.section).length;
+      const left = n ? n + ' to do' : '';
+      const d = new Date(now());
+      dl.textContent = ui.section === 'today' ? DAYNAME[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHNAME[d.getMonth()] + (left ? ', ' + left : doneToday(Object.values(items)) ? ', all done' : '')
+        : ui.section === 'lanes' || ui.section === 'someday' ? 'No hurry' : left;
+      if (!dl.textContent) dl.hidden = true;
+    }
     paintGone();
 
     for (const b of document.querySelectorAll('#switcher button')) {
@@ -1277,26 +1363,37 @@
       const reps = open.filter((it) => tail(it) === 2); // its repeats, last in the order
       const rows = open.filter((it) => !tail(it));
       ids = new Set([...rows, ...(calOpen ? cals : []), ...(repsOpen ? reps : [])].map((it) => it.id));
-      // Soon: a quiet "No date" label where the undated tasks start, when there are both.
-      // Soon's labels: "This week" on top when anything is flagged, then "Dated" (only under This
-      // week), then a quiet "No date" where the undated tasks start, when there are both.
+      // Soon: the dates, then "This week" (undated and flagged), then "No date yet".
       const soon = ui.section === 'soon';
-      const flagged = soon ? rows.filter((it) => it.week === true).length : 0;
-      const rest = rows.slice(flagged);
-      const dated = flagged && rest.length && dueKey(rest[0]) ? flagged : -1;
-      const firstUndated = rest.findIndex((it) => !dueKey(it));
-      const undated = soon && firstUndated >= 0 ? flagged + firstUndated : -1;
-      const label = (i) => (flagged && i === 0 ? '<li class="sublabel sublabel-week">This week<span>' + flagged + ' left</span></li>'
-        : i === dated ? '<li class="sublabel">Dated</li>'
-        : i === undated && i > 0 ? '<li class="sublabel">No date</li>' : '');
+      const loose = soon ? rows.filter((it) => !dueKey(it)) : [];
+      const flagged = loose.filter((it) => it.week === true);
+      const label = (it, i) => (it === flagged[0] ? '<li class="sublabel sublabel-week">This week<span>' + flagged.length + ' left</span></li>'
+        : i > 0 && it === loose[flagged.length] ? '<li class="sublabel">No date yet</li>' : '');
+      // Today: the evening's own head. Soon: the day at the left of its first task, a head when the
+      // month changes.
+      const eveHead = (it, i) => (ui.section === 'today' && isEve(it) && (i === 0 || !isEve(rows[i - 1])) ? '<li class="sublabel sublabel-eve">This evening</li>' : '');
+      // A day that has passed keeps its red date on the row instead.
+      const from = ymd(new Date(now()));
+      const dueOf = (it) => { const d = soon && it ? nameParts(it).due : null; return d && d >= from ? d : null; };
+      const monthHead = (it, i) => {
+        const d = dueOf(it);
+        const was = (i && dueOf(rows[i - 1])) || from;
+        return d && d.slice(0, 7) > was.slice(0, 7) ? '<li class="sublabel sublabel-month">' + MONTHNAME[Number(d.slice(5, 7)) - 1] + '</li>' : '';
+      };
+      const dayMark = (it, i) => {
+        const d = dueOf(it);
+        if (!d) return undefined;
+        if (i && dueOf(rows[i - 1]) === d) return '';
+        return '<span class="day" aria-hidden="true"><b>' + Number(d.slice(8)) + '</b>' + DAYS[new Date(d + 'T12:00:00').getDay()] + '</span>';
+      };
       // The Lanes tab: a head for each lane that has tasks, with its count.
       const lanesTab = ui.section === 'lanes';
-      const laneHead = (it, i) => (i === 0 || rows[i - 1].section !== it.section
+      const laneHead = (it, i) => (it.section !== 'someday' && (i === 0 || rows[i - 1].section !== it.section)
         ? '<li class="sublabel sublabel-lane">' + LABEL[it.section] + '<span>' + rows.filter((r) => r.section === it.section).length + '</span></li>' : '');
       // Others: a quiet head for each person.
       const personHead = (it, i) => (it.section === 'others' && (i === 0 || rows[i - 1].section !== 'others' || personOf(rows[i - 1]) !== personOf(it))
         ? '<li class="sublabel sublabel-person">' + esc(personOf(it) || 'Someone else') + '</li>' : '');
-      html = rows.map((it, i) => (lanesTab ? laneHead(it, i) : label(i)) + personHead(it, i) + rowHtml(it, justAdded.has(it.id))).join('');
+      html = rows.map((it, i) => (lanesTab ? laneHead(it, i) : eveHead(it, i) + label(it, i) + monthHead(it, i)) + personHead(it, i) + rowHtml(it, justAdded.has(it.id), dayMark(it, i))).join('');
       if (cals.length) {
         html += '<li class="sublabel sublabel-fold"><button type="button" class="rep-fold cal-fold" aria-expanded="' + calOpen + '">' +
           CAL_ICON + cals.length + ' on the calendar</button></li>';
@@ -1339,7 +1436,7 @@
     empty.hidden = !emptyText;
     empty.querySelector('p').textContent = emptyText;
     empty.classList.toggle('all-done', emptyText === ALL_DONE);
-    const rewards = emptyText === ALL_DONE ? rewardsHtml() : '';
+    const rewards = emptyText === ALL_DONE && !OFF.has('skillsOut') ? rewardsHtml() : '';
     const rw = $('rewards');
     if (rw.innerHTML !== rewards) rw.innerHTML = rewards;
     rw.hidden = !rewards;
@@ -1467,6 +1564,7 @@
 
   /* ---------- Navigation ---------- */
   function setSection(s) {
+    if (s === 'someday' && !desk.matches) s = 'lanes'; // one Someday tab on the phone
     closeMenu();
     closeReveal();
     dropGesture();
@@ -1539,6 +1637,54 @@
     b.addEventListener('click', () => setSection(b.dataset.section));
   }
   $('historyBtn').addEventListener('click', () => setSection('done'));
+
+  /* ---------- More: Done, Music and Give me one behind one button at the top right (2026-12-28) ---------- */
+  const moreMenu = $('moreMenu');
+  let moreOn = false;
+  function showMore(on, refocus = true) {
+    if (on === moreOn) return;
+    moreOn = on;
+    $('moreBtn').setAttribute('aria-expanded', String(on));
+    if (!on) {
+      if (refocus && moreMenu.contains(document.activeElement)) $('moreBtn').focus({ preventScroll: true });
+      leave(moreMenu, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: menuScale() }]).then((ok) => { if (ok) { moreMenu.hidden = true; rest(moreMenu); } });
+      return;
+    }
+    closeMenu();
+    closeReveal();
+    Views.view('panel:more');
+    rest(moreMenu);
+    moreMenu.hidden = false;
+    const r = $('moreBtn').getBoundingClientRect();
+    moreMenu.style.top = Math.round(r.bottom + 4) + 'px';
+    moreMenu.style.left = Math.round(r.right - moreMenu.offsetWidth) + 'px';
+    moreMenu.style.transformOrigin = 'top right';
+    play(moreMenu, [{ opacity: 0, transform: menuScale() }, { opacity: 1, transform: 'none' }], { duration: M.exit });
+    if (keyed) moreMenu.querySelector('button').focus({ preventScroll: true });
+  }
+  $('moreBtn').addEventListener('click', () => showMore(!moreOn));
+  moreMenu.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    showMore(false);
+    if (b.dataset.act === 'done') setSection('done');
+    else if (b.dataset.act === 'music') openSound();
+    else openPick();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (moreOn && !moreMenu.contains(e.target) && !$('moreBtn').contains(e.target)) { showMore(false, false); swallow(400); }
+  }, true);
+  document.addEventListener('keydown', (e) => {
+    if (!moreOn) return;
+    const bs = Array.from(moreMenu.querySelectorAll('button')).filter((b) => b.offsetParent);
+    const i = bs.indexOf(document.activeElement);
+    if (e.key === 'Escape' || e.key === 'Tab') showMore(false);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') bs[(i + (e.key === 'ArrowDown' ? 1 : -1) + bs.length) % bs.length].focus();
+    else if (e.key !== 'Enter' && e.key !== ' ') return;
+    else { e.stopPropagation(); return; }
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   $('closeDone').addEventListener('click', () => setSection(ui.section));
 
   /* ---------- Toast ---------- */
@@ -1965,6 +2111,7 @@
     if (mv) {
       if (mv.hasAttribute('aria-current')) { closeReveal(); return; }
       if (gone(row)) return;
+      if (mv.hasAttribute('data-eve')) { const id = row.dataset.id; const on = !isEve(items[id]); closeReveal(); setEve(id, on); return; } // stays on the page: it glides over
       revealed = null;
       if (slideOut(row, -1)) moveTo(row.dataset.id, mv.dataset.move);
       return;
@@ -2044,7 +2191,8 @@
       WEEK_ICON.replace('role="img" aria-label="This week"', 'aria-hidden="true"') + (it.week === true ? 'Not this week' : 'This week') + '</button>' : '') +
       (!OFF.has('dread') ? '<button class="sec sec-start" role="menuitem" data-start>' + (run && run.task === it.id ? 'Stop the timer' : 'Start this one') + '</button>' : '');
     menu.innerHTML = '<div class="meta menu-title">Move to</div>' + PLACES.filter(placeShown).map((s) =>
-      '<button class="sec" role="menuitem" data-move="' + s + '"' + (s === it.section ? ' aria-current="true" aria-disabled="true"' : '') + '>' + LABEL[s] + '</button>').join('') +
+      '<button class="sec" role="menuitem" data-move="' + s + '"' + (s === it.section && !isEve(it) ? ' aria-current="true" aria-disabled="true"' : '') + '>' + LABEL[s] + '</button>' +
+      (s === 'today' ? '<button class="sec" role="menuitem" data-eve' + (isEve(it) ? ' aria-current="true" aria-disabled="true"' : '') + '>This evening</button>' : '')).join('') +
       (extra ? '<div class="menu-sep"></div>' + extra : '');
     rest(menu); // a menu still leaving comes back
     menu.classList.remove('leaving');
@@ -2108,7 +2256,12 @@
       return;
     }
     // The leaving lock goes on before closeMenu lets go, so the slide plays on the row on screen.
-    if (row && !b.hasAttribute('aria-current') && slideOut(row, -1)) moveTo(row.dataset.id, b.dataset.move);
+    if (row && !b.hasAttribute('aria-current')) {
+      const id = row.dataset.id;
+      const eve = b.hasAttribute('data-eve');
+      if (items[id] && items[id].section === 'today' && (eve || b.dataset.move === 'today')) { closeMenu(); setEve(id, eve); return; } // the day and the evening share a page
+      if (slideOut(row, -1)) { if (eve) setEve(id, true); else moveTo(id, b.dataset.move); }
+    }
     closeMenu();
   });
   document.addEventListener('pointerdown', (e) => {
@@ -2670,11 +2823,12 @@
     const it = editId && items[editId];
     if (!it) return;
     const head = { place: 'Place', energy: 'Energy', repeat: 'Repeat' };
-    $('chipRow').innerHTML = ['place', 'energy', 'repeat'].map((k) => {
+    const eve = (it.section === 'today' && !it.done ? '<button type="button" class="chip' + (isEve(it) ? ' week-on' : ' off') + '" data-k="eve" aria-pressed="' + isEve(it) + '">This evening</button>' : '');
+    $('chipRow').innerHTML = ['place', 'energy', 'repeat'].filter((k) => !OFF.has(k)).map((k, n) => {
       const v = chipVal(k, it);
       return '<button type="button" class="chip' + (v.off ? ' off' : '') + (v.guess ? ' guess' : '') + (v.fixed ? ' fixed' : '') + '" data-k="' + k + '"' +
         ' aria-label="' + head[k] + ': ' + (v.say || v.html.replace(/<[^>]+>/g, '')) + (v.fixed ? '' : '. Tap to change, or swipe sideways') + '"' + (v.fixed ? ' aria-disabled="true"' : '') + '>' +
-        '<span class="val"><span>' + v.html + '</span></span></button>';
+        '<span class="val"><span>' + v.html + '</span></span></button>' + (n ? '' : eve); // This evening stands next to the place
     }).join('') +
       // OFF weekFlag: the chip shows only for a task that came in flagged, so the flag can still come off.
       (!OFF.has('weekFlag') || it.week === true || (editFrom && editFrom.week)
@@ -2754,7 +2908,7 @@
   $('chipRow').addEventListener('pointerdown', (e) => {
     const c = e.target.closest('.chip');
     chipSwiped = false;
-    if (c && c.dataset.k !== 'week' && !c.classList.contains('fixed')) chipDrag = { c, k: c.dataset.k, x0: e.clientX, y0: e.clientY, moved: false };
+    if (c && c.dataset.k !== 'week' && c.dataset.k !== 'eve' && !c.classList.contains('fixed')) chipDrag = { c, k: c.dataset.k, x0: e.clientX, y0: e.clientY, moved: false };
   });
   $('chipRow').addEventListener('pointermove', (e) => {
     if (!chipDrag) return;
@@ -2777,12 +2931,13 @@
   $('chipRow').addEventListener('click', (e) => {
     const c = e.target.closest('.chip');
     if (!c || chipSwiped) { chipSwiped = false; return; }
+    if (c.dataset.k === 'eve') { setEve(editId, !isEve(items[editId]), false); tap(); paintChips(); $('chipRow').querySelector('[data-k="eve"]').focus({ preventScroll: true }); return; }
     if (c.dataset.k === 'week') { $('editWeek').click(); tap(); paintChips('week'); $('chipRow').querySelector('[data-k="week"]').focus({ preventScroll: true }); return; }
     openChip(c.dataset.k);
   });
   $('chipRow').addEventListener('keydown', (e) => {
     const c = e.target.closest('.chip');
-    if (!c || c.dataset.k === 'week' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    if (!c || c.dataset.k === 'week' || c.dataset.k === 'eve' || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
     e.preventDefault();
     stepChip(c.dataset.k, e.key === 'ArrowRight' ? 1 : -1);
   });
@@ -3528,7 +3683,7 @@
     return !!m && !NOT_A_PERSON.has(m[0].slice(0, -2));
   }
   function pickPool(level) {
-    const rows = Object.values(items).filter((it) => !it.done && it.energy === level && (it.section === 'today' || it.section === 'soon'))
+    const rows = Object.values(items).filter((it) => !it.done && (level === null ? !(it.section === 'soon' && dueKey(it)) : it.energy === level) && (it.section === 'today' || it.section === 'soon'))
       .map((it) => ({ it, heavy: level === 'drained' && it.dread >= 4 ? 1 : 0, others: forSomeoneElse(it) ? 1 : 0, sec: it.section === 'today' ? 0 : 1, key: dueKey(it) }));
     rows.sort((a, b) => a.heavy - b.heavy || a.others - b.others || a.sec - b.sec || (a.key ? 0 : 1) - (b.key ? 0 : 1)
       || (a.key && b.key ? a.key.localeCompare(b.key) : 0) || b.it.pos - a.it.pos);
@@ -3538,8 +3693,8 @@
   let pickSkip = [];  // turned down this round, for this level
   let pickCur = null; // the task on screen
   function pickNext(mode) {
-    const level = levelOn();
-    const pool = level ? pickPool(level) : [];
+    const level = OFF.has('energyDial') ? null : levelOn(); // OFF energyDial: Today first, then Soon's undated ones
+    const pool = level || OFF.has('energyDial') ? pickPool(level) : [];
     const left = pool.filter((it) => !pickSkip.includes(it.id));
     let it = left[0] || null;
     if (mode === 'surprise' && left.length > 1) {
@@ -3556,20 +3711,22 @@
     pickShown = p;
     const L = p.level ? LNAME[p.level] : '';
     $('pickHead').innerHTML = p.only ? (p.rate ? 'Rate the dread' : 'Start a timer')
-      : p.level ? battSvg(p.level) + ' ' + esc(L) + (p.it ? ' · ' + p.position + ' of ' + p.count + ' that fit' : '') : '';
+      : p.level ? battSvg(p.level) + ' ' + esc(L) + (p.it ? ' · ' + p.position + ' of ' + p.count + ' that fit' : '') : 'Give me one';
     let html;
     if (p.it && pickStep !== 'pick') html = dreadHtml(p);
     else if (p.it) {
       const n = nameParts(p.it);
       const due = n.due ? 'due ' + dueLabel(n.due).words.toLowerCase().replace(/^(\d+ )(\w)/, (m, a, b) => a + b.toUpperCase()) + (n.time ? ' ' + n.time : '') : '';
       html = '<p class="pick-name">' + esc(n.name) + '</p>' +
-        '<div class="pick-meta">' + skillSlot(p.it) + '<span>' + LABEL[p.it.section] + '</span>' + (due ? '<span>· ' + esc(due) + '</span>' : '') + '</div>' +
-        '<button class="pick-do" data-act="start">' + (p.it.section === 'today' ? 'Start this one' : 'Start this one (moves it to Today)') + '</button>' +
+        '<div class="pick-meta">' + (OFF.has('skillsOut') ? '' : skillSlot(p.it)) + '<span>' + LABEL[p.it.section] + '</span>' + (due ? '<span>' + esc(due) + '</span>' : '') + '</div>' +
+        '<button class="pick-do" data-act="start">' + (OFF.has('dread') ? (p.it.section === 'today' ? 'Do this one' : 'Do this one today') : p.it.section === 'today' ? 'Start this one' : 'Start this one (moves it to Today)') + '</button>' +
         '<div class="pick-two"><button data-act="skip">Not this one</button><button data-act="surprise">Surprise me</button></div>';
     } else if (p.count) {
-      html = '<p class="pick-name">That was every task that fits ' + L.toLowerCase() + '.</p>' +
+      html = '<p class="pick-name">That was every task' + (L ? ' that fits ' + L.toLowerCase() : '') + '.</p>' +
         '<p class="meta">Each one you turned down counts once. Start again to see them in the same order.</p>' +
         '<button class="pick-again" data-act="again">Start again</button>';
+    } else if (!L) {
+      html = '<p class="pick-name">Nothing to do right now.</p>';
     } else {
       html = '<p class="pick-name">No task fits ' + L.toLowerCase() + ' yet.</p>' +
         '<p class="meta">Only tasks with a confirmed level can be picked. Give tasks a level in their edit sheet, or sort them all at once.</p>' +
@@ -3578,12 +3735,12 @@
     $('pickBody').innerHTML = html;
   }
   function openPick() {
-    if (!levelOn() || OFF.has('energyDial')) return;
+    if (!levelOn() && !OFF.has('energyDial')) return;
     pickSkip = [];
     pickStep = 'pick';
     pickErr = null;
     renderPick(pickNext('next'));
-    openSheet($('pick'), 0, $('giveOne'));
+    openSheet($('pick'), 0, OFF.has('energyDial') ? $('moreBtn') : $('giveOne'));
     $('pickClose').focus({ preventScroll: true });
   }
   function closePick(after) { pickShown = null; closeSheet($('pick'), after); }
@@ -3601,6 +3758,14 @@
     const act = b.dataset.act;
     const it = pickShown.it;
     if (b.dataset.dread && it) { if (pickShown.rate) rateRun(Number(b.dataset.dread)); else beginRun(it.id, Number(b.dataset.dread)); return; }
+    // OFF dread: no rating and no timer, so it goes into Today and stands in the list.
+    if (act === 'start' && it && OFF.has('dread')) {
+      const id = it.id;
+      if (it.section !== 'today') moveTo(id, 'today');
+      if (ui.section !== 'today') setSection('today');
+      closePick(() => { const row = byId(id); if (row) { row.scrollIntoView({ block: 'nearest', behavior: M.reduced ? 'auto' : 'smooth' }); if (keyed) focusRow(row); } });
+      return;
+    }
     if (act === 'start' && it) { pickStep = 'ask'; pickErr = null; renderPick(pickShown); focusChips(); return; }
     if (act === 'nodread' && it) { if (pickShown.rate) closePick(); else beginRun(it.id, null); return; }
     if (act === 'skip' && it) { tellSkip(it.id); pickSkip.push(it.id); renderPick(pickNext('next')); }

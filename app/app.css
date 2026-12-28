@@ -1,38 +1,44 @@
-/* To-do. Kit v2 (2026-12-07): sharp, Geist, a stronger indigo accent; the tick is the hero. */
-/* Geist (OFL, fonts/geist-OFL.txt), latin, one variable file served with the app so it works offline. */
+/* To-do. The look of 2026-12-28 (his pick A): arranged like Things 3, rows like Tiimo, in Day's own type
+   and colours. The look's own rules are at the end of this file. */
+/* Instrument Sans and Newsreader (OFL, fonts/*-OFL.txt), the same files as Day, served with the app so it
+   works offline. Newsreader's line metrics are patched for Safari, so a fresh download sits too high. */
 @font-face {
-  font-family: 'Geist'; font-style: normal; font-weight: 100 900; font-display: swap;
-  src: url(fonts/geist.woff2) format('woff2');
+  font-family: 'Instrument Sans'; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url(fonts/instrument-sans.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Newsreader'; font-style: normal; font-weight: 400 800; font-display: swap;
+  src: url(fonts/newsreader.woff2) format('woff2');
 }
 :root {
-  --bg: #FFFFFF;
-  --surface: #F4F4F5;
-  --field: #F4F4F5;
+  --bg: #F3F1EC;
+  --surface: #E8E5DE;
+  --field: #F3F1EC;
   --sheet: #FFFFFF;
-  --text: #0A0A0B;
-  --secondary: #6A6A71;     /* 5.4:1 on white */
-  --sep: #E6E6E9;
-  --ring: #8E8E93;          /* the box is the main control: 3.3:1 on white (WCAG 1.4.11) */
+  --text: #17181C;
+  --secondary: #5D6068;
+  --sep: #E3E0D9;
+  --ring: #8C8E95;
   /* Colour means one thing (the kit): done is the shared green with a check, needs you is the
      indigo accent (outline or tint), due now is the shared red with a filled dot, later is grey. */
-  --accent: oklch(.52 .2 275);        /* To-do's indigo: fills (add button, main button); white labels 6:1 */
-  --accent-text: oklch(.49 .2 275);   /* indigo as text, focus rings, caret */
-  --accent-soft: oklch(.52 .2 275 / .11);
-  --accent-wash: oklch(.52 .2 275 / .06); /* a row that needs you */
-  --done: oklch(.64 .14 160);         /* the white check on it: 3.2:1 (WCAG 1.4.11) */
-  --done-text: oklch(.50 .12 160);    /* done green as text: 5.6:1 on white */
-  --done-soft: oklch(.66 .14 160 / .16);
+  --accent: #F58345;
+  --accent-text: #A3440F;
+  --accent-soft: rgba(245, 131, 69, .18);
+  --accent-wash: rgba(245, 131, 69, .10);
+  --done: #1F6A78;
+  --done-text: #1F6A78;
+  --done-soft: rgba(31, 106, 120, .18);
   --on-done: #FFFFFF;
-  --due: oklch(.60 .19 27);
-  --due-text: oklch(.52 .17 27);      /* 6.0:1 on white */
+  --due: #C4392F;
+  --due-text: #B3261E;
   --wash-wired: rgba(201, 129, 38, 0.20);   /* the swipe stacks: where a card is going */
   --wash-normal: rgba(84, 110, 140, 0.18);
   --wash-drained: oklch(.58 .07 145 / .22);
-  --on-accent: #FFFFFF;
+  --on-accent: #17181C;
   --danger: var(--due-text);          /* one red */
   --toast: #1C1C1E;
   --toast-text: #F2F2F7;
-  --toast-accent: oklch(.80 .11 275);
+  --toast-accent: #FFA877;
   --scrim: rgba(0, 0, 0, 0.28);
   --shadow: 0 8px 30px rgba(0, 0, 0, 0.12);
   --hover: rgba(127, 127, 127, 0.08); /* desktop hover wash */
@@ -45,11 +51,12 @@
   /* Side gutters clear the notch and the rounded corners in landscape. */
   --gut-l: max(20px, env(safe-area-inset-left));
   --gut-r: max(20px, env(safe-area-inset-right));
-  --font: 'Geist', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --font: 'Instrument Sans', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  --display: 'Newsreader', ui-serif, Georgia, serif;
   --thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06);
-  --bar-bg: rgba(244, 244, 245, 0.86);  /* the floating switcher, over the list */
-  --bar-shadow: 0 0 0 0.5px rgba(10, 10, 11, 0.08), 0 1px 2px rgba(10, 10, 11, 0.04), 0 10px 28px rgba(10, 10, 11, 0.10);
-  --fab-shadow: 0 1px 2px oklch(.52 .2 275 / .30), 0 10px 24px oklch(.52 .2 275 / .30);
+  --bar-bg: rgba(255, 255, 255, .92);
+  --bar-shadow: 0 1px 2px rgba(40, 34, 20, .10), 0 8px 24px rgba(40, 34, 20, .14);
+  --fab-shadow: 0 1px 2px rgba(150, 70, 20, .25), 0 8px 20px rgba(150, 70, 20, .26);
   --card: #FFFFFF;          /* a swipe card, raised on its stage */
   /* The shared kit (Phase 2, approved 2026-12-06): one curve, four timings, four radii, one tap
      size, one row height. app.js reads the timings into M. Nothing overshoots, nothing loops. */
@@ -64,54 +71,54 @@
   --r-3: 20px;         /* sheets */
   --r-pill: 999px;
   --tap: 44px;         /* every tap */
-  --row: 52px;         /* rows, the main button */
+  --row: 52px;
   /* The older names, kept for what still reads them. */
   --dur-press: var(--t-press);
   --dur-move: var(--t-move);
   --dur-exit: var(--t-exit);
   --dist: 1;           /* 0 under reduced motion: slides become fades */
   /* Three type sizes per screen; weight and colour carry the rest. */
-  --fs-title: 34px;
+  --fs-title: 41px;
   --fs-body: 17px;
   --fs-meta: 13px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #000000;
-    --surface: #161618;
-    --field: #232326;
-    --sheet: #161618;
-    --text: #F4F4F5;
-    --secondary: #8E8E93;
-    --sep: #262629;
-    --ring: #636366;          /* 3.5:1 on black */
+    --bg: #15161A;
+    --surface: #2C2E35;
+    --field: #2C2E35;
+    --sheet: #202227;
+    --text: #F4F2EE;
+    --secondary: #A9ABB3;
+    --sep: #33353D;
+    --ring: #7C7F89;
     /* Dark: the indigo stays saturated for fills (white labels 4.6:1), a lighter one for text. */
-    --accent: oklch(.57 .2 277);
-    --accent-text: oklch(.77 .12 278);
-    --on-accent: #FFFFFF;
-    --accent-soft: oklch(.62 .18 277 / .22);
-    --accent-wash: oklch(.62 .18 277 / .12);
-    --done: oklch(.74 .14 160);       /* 9.7:1 on black */
-    --done-text: oklch(.74 .14 160);
-    --done-soft: oklch(.74 .14 160 / .18);
-    --on-done: #000000;
-    --due: oklch(.70 .17 27);         /* 7.3:1 on black, 5.9:1 on a sheet */
-    --due-text: oklch(.70 .17 27);
+    --accent: #F58345;
+    --accent-text: #FFA877;
+    --on-accent: #17181C;
+    --accent-soft: rgba(245, 131, 69, .22);
+    --accent-wash: rgba(245, 131, 69, .12);
+    --done: #8FD0DC;
+    --done-text: #8FD0DC;
+    --done-soft: rgba(143, 208, 220, .20);
+    --on-done: #15161A;
+    --due: #FF9F95;
+    --due-text: #FF9F95;
     --wash-wired: rgba(230, 160, 70, 0.24);
     --wash-normal: rgba(130, 160, 200, 0.22);
     --wash-drained: oklch(.72 .08 145 / .24);
-    --toast: #2C2C2E;
+    --toast: #33353D;
     --scrim: rgba(0, 0, 0, 0.5);
     --shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
     --amber-bg: #3A2E1A;
     --amber-ink: #F0C27A;
     --late-bg: #3A1D20;
     --thumb-shadow: none;
-    --bar-bg: rgba(30, 30, 33, 0.82);
+    --bar-bg: rgba(44, 46, 53, .94);
     --bar-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 10px 28px rgba(0, 0, 0, 0.6);
     --fab-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
-    --card: #2A2A2D;
+    --card: #202227;
   }
 }
 
@@ -378,9 +385,6 @@ body.ready .seg.instant::before, body.ready .seg.instant button { transition: no
 #switcher button[aria-current="page"] { color: var(--bg); font-weight: 600; }
 #switcher .scount { color: inherit; font-weight: 500; opacity: 0.6; }
 #switcher button[aria-current="page"] .scount { opacity: 0.8; }
-/* Four tabs (Someday holds a task) are narrower: smaller labels, no counts. */
-html:not([data-gone~="someday"]) #switcher button { font-size: 15px; }
-html:not([data-gone~="someday"]) #switcher .scount { display: none; }
 @media (max-width: 899px) {
   body.view-list::after {
     content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 9; height: calc(var(--bottom) + 84px); pointer-events: none;
@@ -1096,11 +1100,125 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
 [data-off~="dread"] :is(#running, #runOffer, #editStart),
 [data-off~="archive"] :is(#fate, #archivedBtn, #archived),
 [data-off~="letters"] :is(#inlineClip, #capClip, #card),
-[data-off~="energyDial"] :is(#energy, #pick, #sort),
+[data-off~="energyDial"] :is(#energy, #sort),
+[data-off~="skillsOut"] :is(#editSkill, #skillGrid),
 [data-off~="desk"] #ask { display: none !important; }
 /* Someday and Fun with no open task (html[data-gone], app.js paintGone): out of the tabs, the
    sidebar and the edit sheet's place choices. The tab bar closes up to three, its thumb with it. */
 [data-gone~="someday"] :is(#switcher, .sidebar, #editSeg) [data-section="someday"],
 [data-gone~="fun"] :is(.sidebar, #editLane) [data-section="fun"] { display: none; }
-[data-gone~="someday"] #switcher { --n: 3; }
-[data-gone~="someday"] #switcher:has(> :nth-child(4)[aria-current="page"]) { --i: 2; }
+
+/* ---------- The look of 2026-12-28 ----------
+   Things 3 for the arrangement (Today and This evening, Soon by date, Someday), Tiimo for the rows (a
+   round picture, a white card, the ring at the right), Day for the type and the colours. */
+:root {
+  --teal: #D8EAED; --teal-ink: #1F6A78; --yellow: #FAE7AB; --yellow-ink: #7D5A0C; --green: #DDEBDF; --green-ink: #2E6650;
+  --orange: #FFE0CF; --orange-ink: #A3440F; --plum: #F6E4EB; --plum-ink: #8A3F5F;
+  --card-shadow: 0 1px 2px rgba(40, 34, 20, .07);
+  --box: 26px; --box-r: var(--r-pill); --gap: 8px; --r-row: 19px;
+  --gut-l: max(16px, env(safe-area-inset-left)); --gut-r: max(16px, env(safe-area-inset-right));
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --teal: #1F3D44; --teal-ink: #8FD0DC; --yellow: #493A14; --yellow-ink: #F7D774; --green: #21382E; --green-ink: #9AD3B4;
+    --orange: #4A2D1E; --orange-ink: #FFA877; --plum: #42293A; --plum-ink: #EBA9C5; --card-shadow: none;
+  }
+}
+body { letter-spacing: 0; }
+h1, .sublabel-eve, .sublabel-month, .sublabel-lane, .day b, .sheet-title { font-family: var(--display); font-feature-settings: "lnum" 1; }
+h1 { font-weight: 600; letter-spacing: -0.015em; line-height: 46px; }
+.top { padding-bottom: 14px; }
+.title-row { order: -1; min-height: 46px; padding-left: 4px; }
+.date-line { margin: 2px 0 0; padding-left: 4px; font-size: 16px; line-height: 22px; font-weight: 400; }
+.more-btn { margin-right: -6px; color: var(--text); }
+.more-btn .ic { stroke-width: 3; }
+#progress, #musicBtn, #historyBtn { display: none !important; } /* the line under the title counts; the rest is in More */
+.more-menu { min-width: 190px; }
+.more-menu button.sec { display: flex; align-items: center; gap: 12px; }
+.menu { border-radius: var(--r-3); }
+.menu button.sec { border-radius: 14px; }
+
+/* Rows: the picture, the words, the ring. The ring is first in the page for VoiceOver and the keyboard. */
+.row { margin: 0 var(--gut-r) var(--gap) var(--gut-l); border-radius: var(--r-row); background: var(--card); box-shadow: var(--card-shadow); }
+.row + .row::before { content: none; }
+.row-inner { align-items: center; gap: 13px; min-height: 62px; padding: 9px 16px 9px 12px; background: var(--card); border-radius: var(--r-row); }
+.row.pressing .row-inner, .row.menu-open .row-inner { background: var(--surface); }
+.row .pic { order: 1; }
+.row .text { order: 2; }
+.row .link { order: 3; margin: -10px -8px -10px -12px; }
+.row .wsnooze { order: 3; }
+.row .move-btn { order: 4; }
+.row .circle, .row .circle-static { order: 5; margin: 0; }
+.pic { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--r-pill); }
+.pic svg { fill: currentColor; }
+.t-teal { background: var(--teal); color: var(--teal-ink); }
+.t-yellow { background: var(--yellow); color: var(--yellow-ink); }
+.t-green { background: var(--green); color: var(--green-ink); }
+.t-orange { background: var(--orange); color: var(--orange-ink); }
+.t-plum { background: var(--plum); color: var(--plum-ink); }
+.row .text { flex-direction: column; align-items: stretch; gap: 1px; line-height: 22px; }
+.row .text .tname { flex: none; font-weight: 600; }
+.row .tmeta { align-items: center; gap: 8px; font-size: 14px; line-height: 19px; color: var(--secondary); }
+.row .tmeta .tdue, .row .trep, .row .tsub { font-size: 14px; }
+.row .tmeta .tdue:has(> .sr-only:only-child) { display: contents; }
+.row.ticked .tname { text-decoration: line-through; }
+.circle { transition: background-color var(--t-press) var(--ease), border-color var(--t-press) var(--ease), var(--press); border-width: 2px; }
+.circle::before { inset: -20px -16px; }
+.swipe-done { padding-left: 24px; }
+.swipe-move { padding-right: 12px; background: none; }
+.swipe-move button { background: var(--card); box-shadow: inset 0 0 0 1px var(--sep); }
+.row.swipe-l { background: var(--surface); box-shadow: none; }
+.skeleton .circle-static { order: 0; }
+
+/* Soon: the day stands at the left of its tasks. */
+.row.dated { margin-left: calc(var(--gut-l) + 56px); overflow: visible; }
+.row.dated.collapsing, .row.dated.sliding, .row.dated.swipe-l, .row.dated.swipe-r { overflow: hidden; }
+.row.dated:is(.collapsing, .sliding, .swipe-l, .swipe-r) .day { visibility: hidden; }
+.day { position: absolute; left: -56px; top: 7px; width: 48px; text-align: center; font-size: 13px; line-height: 17px; color: var(--secondary); }
+.day b { display: block; font-size: 29px; line-height: 30px; font-weight: 600; color: var(--text); }
+.row.dated:has(> .day):not(:first-child) { margin-top: 14px; }
+.sublabel + .row.dated:has(> .day):not(:first-child) { margin-top: 0; }
+
+.sublabel { padding: 20px var(--gut-r) 8px calc(var(--gut-l) + 4px); }
+:is(.sublabel-eve, .sublabel-month, .sublabel-lane), .sublabel:not([class*="sublabel-"]) {
+  padding-top: 16px; padding-bottom: 11px; font-family: var(--display); font-size: 26px; line-height: 30px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text);
+}
+.sublabel-lane span { display: none; }
+.sublabel-person { font-size: 15px; font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; padding-top: 6px; }
+.sublabel-lane + .sublabel-person { padding-top: 0; }
+
+/* The tabs hug their words; the add button stands apart at the right. */
+#switcher { --n: 3; right: auto; width: min(278px, calc(100vw - var(--gut-l) - var(--gut-r) - 72px)); height: 60px; }
+#switcher::before { height: 50px; }
+#switcher button { height: 50px; font-weight: 600; }
+.fab { width: 60px; height: 60px; }
+.sheet-primary, .chip-opts .seg button[aria-checked="true"], .pick-do, .card-done { background: var(--text); color: var(--bg); border-radius: var(--r-pill); }
+.sheet-title { font-size: 23px; font-weight: 600; letter-spacing: 0; }
+.pick-name { font-weight: 600; }
+
+/* Done: the week and what it paid, then the days. */
+.dhead { font-family: var(--display); font-size: 23px; line-height: 28px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); align-items: baseline; }
+.dhead[data-xp]::after { font-family: var(--font); font-size: 14px; }
+.drow + .drow::before { left: 40px; }
+.week { background: var(--card); box-shadow: var(--card-shadow); }
+
+@media (min-width: 900px) {
+  :root { --fs-title: 41px; --gut-l: 0px; --gut-r: 0px; }
+  .sidebar { --gut-l: 0px; }
+  .row { margin: 0 0 var(--gap); border-radius: var(--r-row); }
+  .row.dated { margin-left: 56px; }
+  .row-inner { min-height: 62px; padding: 9px 16px 9px 12px; border-radius: var(--r-row); }
+  .row .text { padding: 0; }
+  .circle, .circle-static, .dcheck { width: 26px; height: 26px; }
+  .row:hover .row-inner, .row:focus-visible .row-inner { background: color-mix(in srgb, var(--card) 70%, var(--bg)); }
+  .row .link { margin: 0; }
+  .sublabel { padding-left: 4px; }
+  .brand { font-family: var(--display); font-size: 25px; font-weight: 600; }
+  .brand::before { content: none; }
+  .nav-item[aria-current="page"] { background: var(--card); color: var(--text); }
+  .title-row { justify-content: flex-start; gap: 6px; }
+  .title-row h1 { flex: 1; }
+}
+@media (max-width: 350px) {
+  #switcher button { padding: 0 6px; font-size: 14px; }
+}

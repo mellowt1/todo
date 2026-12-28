@@ -5,6 +5,7 @@
 // repeats line still comes last. Every value is made up.
 //   PORT=8091 npm run serve, then: APP_URL=http://localhost:8091/ npm run cal-check
 import { chromium } from 'playwright';
+import { skipIfOff } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -60,6 +61,7 @@ function world() {
   };
 }
 
+skipIfOff('folds', 'folding part of Soon away');
 const order = (page) => page.$$eval('#list > li', (els) => els.map((e) => e.dataset.id || 'label:' + e.textContent.trim()));
 const counts = (page) => page.$$eval('#switcher [data-section="soon"] .scount, .nav-item[data-section="soon"] .count', (els) => els.map((e) => e.textContent));
 const browser = await chromium.launch();

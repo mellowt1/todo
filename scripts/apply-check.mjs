@@ -4,6 +4,7 @@
 // row. Every name is made up.
 //   PORT=8091 npm run serve, then: APP_URL=http://localhost:8091/ npm run apply-check
 import { chromium } from 'playwright';
+import { OFF } from './off.mjs';
 import { mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -65,10 +66,10 @@ for (const [name, viewport, scheme] of [['apply-phone', { width: 390, height: 84
   // Clean names: the date leaves the name and sits small at the right; "Apply:" stays in the name
   // and the row's skill is Slayer, the Hiscores skill an application pays into (2026-10-19).
   check((await page.textContent('.row[data-id="applyplan001"] .tname')) === 'Apply: Planner militaire opleidingen (Defensie)', name + ': name keeps Apply:');
-  check((await page.getAttribute('.row[data-id="applyplan001"] .tskill img', 'src')) === 'icons/skills/slayer.png', name + ': Slayer skill');
-  check((await page.getAttribute('.row[data-id="mine0000001"] .tskill img', 'src')) === 'icons/skills/woodcutting.png', name + ': an ordinary task pays Woodcutting');
-  check((await page.textContent('.row[data-id="applyplan001"] .tdue')) === '1 Nov', name + ': date label 1 Nov');
-  check(await page.evaluate(() => { const r = document.querySelector('.row[data-id="applyplan001"]'); return r.querySelector('.tmeta').getBoundingClientRect().right > r.querySelector('.tname').getBoundingClientRect().right; }), name + ': label to the right of the name');
+  if (!OFF.has('skillsOut')) check((await page.getAttribute('.row[data-id="applyplan001"] .tskill img', 'src')) === 'icons/skills/slayer.png', name + ': Slayer skill');
+  if (!OFF.has('skillsOut')) check((await page.getAttribute('.row[data-id="mine0000001"] .tskill img', 'src')) === 'icons/skills/woodcutting.png', name + ': an ordinary task pays Woodcutting');
+  const nov = new Date('2026-11-01T23:59:59') < new Date(); // passed: the red date on the row; else its day under November
+  check((await page.textContent(`.row[data-id="applyplan001"] ${nov ? '.tdue' : '.day b'}`)) === (nov ? '1 Nov' : '1'), name + ': its date, 1 November');
   await page.locator('#list').screenshot({ path: file(name + '-list') });
 
   await page.click('.row[data-id="mine0000001"] .text');

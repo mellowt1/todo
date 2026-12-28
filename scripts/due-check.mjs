@@ -50,6 +50,8 @@ function world() {
   };
 }
 
+// Soon's month heads come and go with the date: left out of the order here.
+const MONTHS = /^label:(January|February|March|April|May|June|July|August|September|October|November|December)$/;
 const order = (page) => page.$$eval('#list > li', (els) => els.map((e) => e.dataset.id || 'label:' + e.textContent.trim()));
 const browser = await chromium.launch();
 for (const [name, viewport, scheme] of [['due-phone', { width: 390, height: 844 }, 'light'], ['due-desk', { width: 1280, height: 900 }, 'dark']]) {
@@ -74,8 +76,8 @@ for (const [name, viewport, scheme] of [['due-phone', { width: 390, height: 844 
   await page.locator('[data-section="soon"]:visible').first().click();
   await page.waitForSelector('.row[data-id="soonnear0001"]');
   await page.waitForTimeout(500);
-  const soon = await order(page);
-  check(JSON.stringify(soon) === JSON.stringify(['soonnear0001', 'soonmid00001', 'soonlate0001', 'label:No date', 'soonplain001', 'soonplain002']), name + ': Soon dated by date, label, then newest first ' + JSON.stringify(soon));
+  const soon = (await order(page)).filter((x) => !MONTHS.test(x));
+  check(JSON.stringify(soon) === JSON.stringify(['soonnear0001', 'soonmid00001', 'soonlate0001', 'label:No date yet', 'soonplain001', 'soonplain002']), name + ': Soon dated by date, label, then newest first ' + JSON.stringify(soon));
   await page.screenshot({ path: file(name + '-soon') });
 
   // Tick the undated ones off: the label goes with them.
@@ -83,10 +85,10 @@ for (const [name, viewport, scheme] of [['due-phone', { width: 390, height: 844 
     await page.click(`.row[data-id="${id}"] .circle`);
     await page.waitForTimeout(1200); // the kit's tick: draw, hold half a second, then close the gap
   }
-  const after = await order(page);
+  const after = (await order(page)).filter((x) => !MONTHS.test(x));
   check(!after.some((x) => x.startsWith('label:')), name + ': no label once Soon has only dated tasks ' + JSON.stringify(after));
 
-  await page.locator('[data-section="someday"]:visible').first().click();
+  await page.locator('[data-section="someday"]:visible, #switcher [data-section="lanes"]:visible').first().click();
   await page.waitForSelector('.row[data-id="somedayold01"]');
   await page.waitForTimeout(400);
   check(JSON.stringify(await order(page)) === JSON.stringify(['somedaynew01', 'somedayold01']), name + ': Someday stays newest first');

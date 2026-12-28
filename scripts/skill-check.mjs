@@ -3,6 +3,7 @@
 // hub's lessons; ticking pays Woodcutting plus the skill. Every value is made up.
 //   PORT=8097 npm run serve, then: APP_URL=http://localhost:8097/ npm run skill-check
 import { chromium } from 'playwright';
+import { OFF } from './off.mjs';
 import { fileURLToPath } from 'node:url';
 
 const APP = process.env.APP_URL || 'http://localhost:8091/';
@@ -51,6 +52,7 @@ for (const [name, viewport] of [['skill-phone', { width: 390, height: 844 }], ['
   await page.waitForTimeout(1600);
   const cap = Object.values(items).find((i) => i.text === 'Call Capital One');
   check(cap && cap.skill === 'thieving', name + ': Tidy\'s skill is stored');
+  if (OFF.has('skillsOut')) { check(await page.locator('#list .tskill').count() === 0, name + ': no skills outside Done'); await ctx.close(); continue; }
   const icon = await page.locator('.row', { hasText: 'Call Capital One' }).locator('.tskill img').getAttribute('src');
   check(icon === 'icons/skills/thieving.png', name + ': the row shows Thieving ' + icon);
   const title = await page.locator('.row', { hasText: 'Call Capital One' }).locator('.tskill').getAttribute('title');

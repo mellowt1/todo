@@ -25,7 +25,8 @@
         "i-battery": "battery",
         "i-chev-right": "chev-right",
         "i-chev-left": "chev-left",
-        "i-flag": "flag"
+        "i-flag": "flag",
+        "i-more": "more"
       }
     }
   ],

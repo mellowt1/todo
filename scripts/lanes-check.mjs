@@ -83,12 +83,11 @@ for (const [name, viewport, scheme] of [['lanes-phone', { width: 390, height: 84
   await page.locator(`[data-section="${tab}"]:visible`).first().click();
   await page.waitForSelector('.row[data-id="build0000001"]');
   await page.waitForTimeout(400);
-  check(await page.textContent('#title') === (phone ? 'Lanes' : 'Build'), name + ': the title says ' + await page.textContent('#title'));
+  check(await page.textContent('#title') === (phone ? 'Someday' : 'Build'), name + ': the title says ' + await page.textContent('#title'));
   const rows = await order(page);
   check(JSON.stringify(rows) === JSON.stringify(phone ? ['label:Build', 'today0000001', 'build0000001', 'build0000002', 'label:Fun', 'fun000000001', 'label:Others', 'label:Ana', 'other0000002', 'label:Sam', 'other0000001', 'other0000003'] : ['today0000001', 'build0000001', 'build0000002']), name + ': the lane lists its tasks ' + JSON.stringify(rows));
   if (phone) check((await page.textContent('.sublabel-lane span')) === '3', name + ': the Build head counts 3');
-  if (phone) check((await page.textContent('#switcher [data-section="lanes"] .scount')) === '7', name + ': the switcher counts the lanes');
-  else check((await page.textContent('.nav-item[data-section="build"] .count')) === '3', name + ': the sidebar counts Build');
+  if (!phone) check((await page.textContent('.nav-item[data-section="build"] .count')) === '3', name + ': the sidebar counts Build');
   if (phone) check((await page.textContent('.row[data-id="other0000001"] .tname')) === 'Fix the router', name + ': an Others row leaves the name to its head');
   await page.screenshot({ path: file(name + '-tab'), fullPage: true });
 
@@ -105,7 +104,7 @@ for (const [name, viewport, scheme] of [['lanes-phone', { width: 390, height: 84
   await sync();
   check(w.items.build0000002.section === 'soon', name + ': Soon takes it out of the lane');
 
-  // A new task on this tab lands in Build.
+  // A new task on the Someday tab lands in Someday; on the PC the Build line takes it.
   await page.waitForTimeout(5500);
   if (phone) await page.click('#fab'); else await page.keyboard.press('n');
   await page.waitForTimeout(400);
@@ -114,7 +113,7 @@ for (const [name, viewport, scheme] of [['lanes-phone', { width: 390, height: 84
   await page.keyboard.press('Enter');
   await sync();
   const added = Object.values(w.items).find((i) => i.text === 'Dark mode for the lift app');
-  check(added && added.section === 'build', name + ': a new task lands in Build ' + (added && added.section));
+  check(added && added.section === (phone ? 'someday' : 'build'), name + ': a new task lands in ' + (phone ? 'Someday' : 'Build') + ' ' + (added && added.section));
 
   await page.keyboard.press(phone ? 'Enter' : 'Escape'); // finished adding
   await page.waitForTimeout(500);

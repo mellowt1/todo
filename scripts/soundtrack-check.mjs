@@ -106,7 +106,7 @@ for (const [name, viewport, scheme] of [['soundtrack-phone', { width: 390, heigh
   const tap = (sel) => page.locator(sel).first().click();
   const last = (sub) => w.posts.filter((d) => d.sub === sub).at(-1);
   const poll = async (n = 3) => { for (let i = 0; i < n; i++) { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await page.waitForTimeout(300); } };
-  const openMusic = async () => { await tap('#musicBtn'); await page.waitForSelector('#sound:not([hidden]) .mu-level'); await page.waitForTimeout(450); };
+  const openMusic = async () => { await tap('#moreBtn'); await tap('#moreMenu [data-act="music"]'); await page.waitForSelector('#sound:not([hidden]) .mu-level'); await page.waitForTimeout(450); };
   const closeMusic = async () => { if (phone) await tap('#soundClose'); else await page.keyboard.press('Escape'); await page.waitForSelector('#sound', { state: 'hidden' }); };
   // The level: the dial on Today when it is on; with the dial switched off (Phase 1) the level is set
   // elsewhere, so the mocked hub changes it and the page picks it up on its next look.
@@ -119,7 +119,7 @@ for (const [name, viewport, scheme] of [['soundtrack-phone', { width: 390, heigh
 
   // Today: no Play card any more, the note at the top is green (Drained has music).
   check(!(await page.locator('#playRow').count()), name + ': no Play card under the dial');
-  check(await page.isVisible('#musicBtn'), name + ': the note is at the top');
+  check(await page.isVisible('#moreBtn'), name + ': Music sits behind the three dots');
   check(await page.evaluate(() => document.getElementById('musicBtn').classList.contains('on')), name + ': green, Drained has music');
   await page.screenshot({ path: file(name + '-today') });
 
@@ -243,7 +243,7 @@ for (const [name, viewport, scheme] of [['soundtrack-phone', { width: 390, heigh
   // No level: the note stays, grey.
   await setLevel(null); // the level that is on: off
   await page.waitForTimeout(300);
-  check(await page.isVisible('#musicBtn') && !(await page.evaluate(() => document.getElementById('musicBtn').classList.contains('on'))), name + ': no level: the note is grey');
+  check(!(await page.evaluate(() => document.getElementById('musicBtn').classList.contains('on'))), name + ': no level: the note is grey');
   check(!errors.length, name + ': no page errors ' + JSON.stringify(errors));
   await ctx.close();
 }
