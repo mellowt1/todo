@@ -238,6 +238,7 @@ import { handleDread, handleDreadDay, dreadCron } from './dread.js';
 import { handleSoundtrack, handleSoundtrackDay } from './soundtrack.js';
 import { handleSpotify, handleSpotifyDay } from './spotify.js';
 import { handleSong } from './song.js';
+import { handleWake, wakeCron } from './wake.js';
 import { handleMake } from './mixtape.js';
 import { handleRestless, handleRestlessDay } from './restless.js';
 import { handleArchive, archiveCron } from './archive.js';
@@ -505,6 +506,7 @@ const MODULES = {
   soundtrack: (request, env, rest) => handleSoundtrack(request, env, rest, json),
   spotify: (request, env, rest, url, ctx) => (rest[1] === 'make' ? handleMake(request, env, rest, json, ctx) : handleSpotify(request, env, rest, url, json, ctx)),
   song: (request, env, rest, url, ctx) => handleSong(request, env, rest, json, ctx),
+  wake: (request, env, rest, url, ctx) => handleWake(request, env, rest, json, ctx),
   restless: (request, env, rest) => handleRestless(request, env, rest, json),
   archive: (request, env, rest) => handleArchive(request, env, rest, json),
   oracle: (request, env, rest) => handleOracle(request, env, rest, json),
@@ -537,7 +539,7 @@ export default {
     const t = event && event.scheduledTime;
     const hourly = event && event.cron ? event.cron === '23 * * * *' : !t || new Date(t).getUTCMinutes() === 23;
     const jobs = [weekCron(env).then((w) => oracleCron(env).catch((e) => ({ error: String(e && e.name) })).then((o) => ({ ...w, oracle: o }))), waitingCron(env), dreadCron(env).then(() => archiveCron(env)), repeatCron(env).catch((e) => ({ error: String(e) })).then((r) => dueCron(env).then((d) => ({ ...r, due: d }))), REMINDERS_ON ? doorCron(env) : { skip: 'off' }, mirrorCron(env).then(() => hiscoresCron(env, Date.now(), hourly)), intakeCatchUp(env), retireOthers(env).then(() => laneMoves(env)).then(() => taskSkillsOnce(env)), weekLessons(env)]; // the last three run once, then skip (lanes: src/lanes.js, task skills: src/taskskills.js)
-    jobs.push(networkCron(env), skillsCron(env), gymCron(env), cleaningCron(env));
+    jobs.push(networkCron(env), skillsCron(env), gymCron(env), cleaningCron(env), wakeCron(env, t || Date.now()));
     if (hourly) jobs.push(checkHealth(env), snapshot(env), refreshStatus(env));
     ctx.waitUntil(Promise.allSettled(jobs));
   },
