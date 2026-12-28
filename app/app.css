@@ -1104,18 +1104,15 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
 
 /* ---------- The look of 2026-12-28 ----------
    Things 3 for the arrangement (Today and This evening, Soon by date, Someday), Tiimo for the rows (a
-   round picture, a white card, the ring at the right), Day for the colours. */
+   white card, a line icon, the ring at the right), Day for the colours. */
 :root {
-  --teal: #D8EAED; --teal-ink: #1F6A78; --yellow: #FAE7AB; --yellow-ink: #7D5A0C; --green: #DDEBDF; --green-ink: #2E6650;
-  --orange: #FFE0CF; --orange-ink: #A3440F; --plum: #F6E4EB; --plum-ink: #8A3F5F;
   --card-shadow: 0 1px 2px rgba(40, 34, 20, .07);
   --box: 26px; --box-r: var(--r-pill); --gap: 8px; --r-row: 19px;
   --gut-l: max(16px, env(safe-area-inset-left)); --gut-r: max(16px, env(safe-area-inset-right));
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --teal: #1F3D44; --teal-ink: #8FD0DC; --yellow: #493A14; --yellow-ink: #F7D774; --green: #21382E; --green-ink: #9AD3B4;
-    --orange: #4A2D1E; --orange-ink: #FFA877; --plum: #42293A; --plum-ink: #EBA9C5; --card-shadow: none;
+    --card-shadow: none;
   }
 }
 h1 { line-height: 46px; }
@@ -1133,9 +1130,9 @@ h1 { line-height: 46px; }
 /* Rows: the picture, the words, the ring. The ring is first in the page for VoiceOver and the keyboard. */
 .row { margin: 0 var(--gut-r) var(--gap) var(--gut-l); border-radius: var(--r-row); background: var(--card); box-shadow: var(--card-shadow); }
 .row + .row::before { content: none; }
-.row-inner { align-items: center; gap: 13px; min-height: 62px; padding: 9px 16px 9px 12px; background: var(--card); border-radius: var(--r-row); }
+.row-inner { align-items: center; gap: 13px; min-height: 62px; padding: 9px 16px; background: var(--card); border-radius: var(--r-row); }
 .row.pressing .row-inner, .row.menu-open .row-inner { background: var(--surface); }
-.row .pic { order: 1; }
+.row .pic { display: grid; place-items: center; width: 26px; height: 26px; flex: none; color: var(--secondary); }
 .row .text { order: 2; }
 .row .link { order: 3; margin: -10px -8px -10px -12px; }
 .row .wsnooze { order: 3; }
@@ -1143,11 +1140,6 @@ h1 { line-height: 46px; }
 .row .circle, .row .circle-static { order: 5; margin: 0; }
 .pic { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--r-pill); }
 .pic svg { fill: currentColor; }
-.t-teal { background: var(--teal); color: var(--teal-ink); }
-.t-yellow { background: var(--yellow); color: var(--yellow-ink); }
-.t-green { background: var(--green); color: var(--green-ink); }
-.t-orange { background: var(--orange); color: var(--orange-ink); }
-.t-plum { background: var(--plum); color: var(--plum-ink); }
 .row .text { flex-direction: column; align-items: stretch; gap: 1px; line-height: 22px; }
 .row .text .tname { flex: none; font-weight: 500; }
 .row .tmeta { align-items: center; gap: 8px; font-size: 14px; line-height: 19px; color: var(--secondary); }
@@ -1199,7 +1191,7 @@ h1 { line-height: 46px; }
   .sidebar { --gut-l: 0px; }
   .row { margin: 0 0 var(--gap); border-radius: var(--r-row); }
   .row.dated { margin-left: 56px; }
-  .row-inner { min-height: 62px; padding: 9px 16px 9px 12px; border-radius: var(--r-row); }
+  .row-inner { min-height: 62px; padding: 9px 16px; border-radius: var(--r-row); }
   .row .text { padding: 0; }
   .circle, .circle-static, .dcheck { width: 26px; height: 26px; }
   .row:hover .row-inner, .row:focus-visible .row-inner { background: color-mix(in srgb, var(--card) 70%, var(--bg)); }

@@ -1123,44 +1123,44 @@
       '<svg class="ic" width="20" height="20"><use href="#i-link"/></svg></a>';
   }
 
-  /* Pictures (2026-12-28, after Tiimo and Day): each task has a round picture in one of five soft
-   * colours, read from its words, then from the skill Tidy gave it. A plain one says less but is never
+  /* Pictures (2026-12-28): a thin line icon in one quiet grey, no colours or circles ("de-kiddify", Paul),
+   * read from the task's words, then from the skill Tidy gave it. A plain one says less but is never
    * wrong, so each rule asks for a whole word. Dutch, Spanish and English. First match wins. */
   const PICS = [
-    [/^(apply|sollicit\w*)\b/i, 'work', 'yellow'],
-    [/\b(gym|stretch\w*|workout|swim|sauna|run|hardlopen|sporten|yoga)\b/i, 'barbell', 'orange'],
-    [/\b(wi-?fi|internet\w*|router|modem)\b/i, 'wifi', 'teal'],
-    [/\b(coffee|koffie|caf[eé])(?!\w)/i, 'coffee', 'orange'],
-    [/\b(lunch|dinner|diner|breakfast|brunch|ontbijt|uit eten|borrel|drinks|restaurant|cena|cook|koken)\b/i, 'fork', 'green'],
-    [/\b(dentist|tandarts|huisarts|doctor|dokter|hospital|ziekenhuis|psycholog\w*|psychiat\w*|therap\w*|fysio\w*|physio\w*|vaccin\w*|pharmacy|apotheek|m[eé]dico)\b/i, 'aid', 'teal'],
-    [/\b(haircut|kapper|barber|hairdresser)\b/i, 'scissors', 'plum'],
-    [/\b(flight|vlucht|airport|schiphol|vuelo)\b/i, 'fly', 'teal'],
-    [/\b(train|trein|intercity|eurostar)\b/i, 'train', 'teal'],
-    [/\b(bins?|vuilnis|afval|container|gft|trash|rubbish)\b/i, 'trash', 'green'],
-    [/\b(clean\w*|hoover|vacuum|mop|schoonma\w*|stofzuig\w*|dweil\w*|laundry|dishes|toilet|bathroom)\b/i, 'broom', 'yellow'],
-    [/\b(vet|dierenarts|cats?|kittens?|litter|dog|hond|kat|katten)\b/i, 'paw', 'plum'],
-    [/\b(bike|bicycle|fiets\w*|vanmoof)\b/i, 'bike', 'plum'],
-    [/\b(birthday|verjaardag|cumplea\S*)(?!\w)/i, 'cake', 'plum'],
-    [/\b(invest\w*|stocks|beleggen|savings|sparen)\b/i, 'chart', 'green'],
-    [/\b(tax|taxes|belasting\w*)\b/i, 'calc', 'teal'],
-    [/\b(house|home|rent|huur|landlord|verhuurder|verhuiz\w*|viewing|bezichtiging)\b/i, 'house', 'teal'],
-    [/\b(groceries|boodschappen|supermarket|shopping|buy|kopen|order|bestellen|aldi|jumbo|lidl)\b/i, 'cart', 'green'],
-    [/\b(pay|betaal|betalen|claim|declaratie|invoice|factuur|bill|rekening|refund)\b/i, 'receipt', 'teal'],
-    [/\b(credit|bank|console|subscription)\b/i, 'card', 'teal'],
-    [/\b(phone|call|bel|bellen|llamar)\b/i, 'phone', 'teal'],
-    [/\b(send|sturen|stuur|submit|indienen|post|email|e-mail|mail|reply|chase)\b/i, 'plane', 'teal'],
-    [/\b(meeting|overleg|interview|presentation|workshop|1:1|stand-?up|teams)\b/i, 'users', 'yellow'],
-    [/\b(play|game|games|minecraft|runescape)\b/i, 'game', 'plum'],
-    [/\b(website|site|app|code|laptop|computer)\b/i, 'laptop', 'teal'],
-    [/\b(art|draw|paint|sketch|design)\b/i, 'brush', 'plum'],
-    [/\b(read|book|study|lezen|boek)\b/i, 'book', 'teal'],
+    [/^(apply|sollicit\w*)\b/i, 'work'],
+    [/\b(gym|stretch\w*|workout|swim|sauna|run|hardlopen|sporten|yoga)\b/i, 'barbell'],
+    [/\b(wi-?fi|internet\w*|router|modem)\b/i, 'wifi'],
+    [/\b(coffee|koffie|caf[eé])(?!\w)/i, 'coffee'],
+    [/\b(lunch|dinner|diner|breakfast|brunch|ontbijt|uit eten|borrel|drinks|restaurant|cena|cook|koken)\b/i, 'fork'],
+    [/\b(dentist|tandarts|huisarts|doctor|dokter|hospital|ziekenhuis|psycholog\w*|psychiat\w*|therap\w*|fysio\w*|physio\w*|vaccin\w*|pharmacy|apotheek|m[eé]dico)\b/i, 'aid'],
+    [/\b(haircut|kapper|barber|hairdresser)\b/i, 'scissors'],
+    [/\b(flight|vlucht|airport|schiphol|vuelo)\b/i, 'fly'],
+    [/\b(train|trein|intercity|eurostar)\b/i, 'train'],
+    [/\b(bins?|vuilnis|afval|container|gft|trash|rubbish)\b/i, 'trash'],
+    [/\b(clean\w*|hoover|vacuum|mop|schoonma\w*|stofzuig\w*|dweil\w*|laundry|dishes|toilet|bathroom)\b/i, 'broom'],
+    [/\b(vet|dierenarts|cats?|kittens?|litter|dog|hond|kat|katten)\b/i, 'paw'],
+    [/\b(bike|bicycle|fiets\w*|vanmoof)\b/i, 'bike'],
+    [/\b(birthday|verjaardag|cumplea\S*)(?!\w)/i, 'cake'],
+    [/\b(invest\w*|stocks|beleggen|savings|sparen)\b/i, 'chart'],
+    [/\b(tax|taxes|belasting\w*)\b/i, 'calc'],
+    [/\b(house|home|rent|huur|landlord|verhuurder|verhuiz\w*|viewing|bezichtiging)\b/i, 'house'],
+    [/\b(groceries|boodschappen|supermarket|shopping|buy|kopen|order|bestellen|aldi|jumbo|lidl)\b/i, 'cart'],
+    [/\b(pay|betaal|betalen|claim|declaratie|invoice|factuur|bill|rekening|refund)\b/i, 'receipt'],
+    [/\b(credit|bank|console|subscription)\b/i, 'card'],
+    [/\b(phone|call|bel|bellen|llamar)\b/i, 'phone'],
+    [/\b(send|sturen|stuur|submit|indienen|post|email|e-mail|mail|reply|chase)\b/i, 'plane'],
+    [/\b(meeting|overleg|interview|presentation|workshop|1:1|stand-?up|teams)\b/i, 'users'],
+    [/\b(play|game|games|minecraft|runescape)\b/i, 'game'],
+    [/\b(website|site|app|code|laptop|computer)\b/i, 'laptop'],
+    [/\b(art|draw|paint|sketch|design)\b/i, 'brush'],
+    [/\b(read|book|study|lezen|boek)\b/i, 'book'],
   ];
-  const SKILL_PIC = { slayer: ['work', 'yellow'], defence: ['receipt', 'teal'], thieving: ['card', 'teal'], herblore: ['aid', 'teal'], construction: ['wrench', 'yellow'], smithing: ['laptop', 'teal'], crafting: ['brush', 'plum'], cooking: ['fork', 'green'], farming: ['plant', 'green'], sailing: ['fly', 'teal'], magic: ['book', 'teal'], runecraft: ['book', 'teal'], firemaking: ['users', 'orange'] };
+  const SKILL_PIC = { slayer: 'work', defence: 'receipt', thieving: 'card', herblore: 'aid', construction: 'wrench', smithing: 'laptop', crafting: 'brush', cooking: 'fork', farming: 'plant', sailing: 'fly', magic: 'book', runecraft: 'book', firemaking: 'users' };
   function picHtml(it) {
     const words = nameParts(it).name.replace(FOR_WHOM, (m, who) => (NOT_A_PERSON.has(who) ? m : ''));
     const hit = PICS.find(([re]) => re.test(words));
-    const [pic, tone] = hit ? hit.slice(1) : SKILL_PIC[it.skill] || (it.appt === true ? ['users', 'yellow'] : ['list', 'teal']);
-    return '<span class="pic t-' + tone + '" aria-hidden="true"><svg width="23" height="23"><use href="#p-' + pic + '"/></svg></span>';
+    const pic = hit ? hit[1] : SKILL_PIC[it.skill] || (it.appt === true ? 'users' : 'list');
+    return '<span class="pic" aria-hidden="true"><svg width="23" height="23"><use href="#p-' + pic + '"/></svg></span>';
   }
 
   // day: in Soon, the date column at the left, on the first task of each day.
