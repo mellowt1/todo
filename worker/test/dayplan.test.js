@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { dayTasks, PAST_DAYS, undatedAppointments, ackOps } from '../src/dayplan.js';
+import { dayTasks, PAST_DAYS, undatedAppointments, ackOps, tickOps } from '../src/dayplan.js';
 import { memNamespace } from './mem.js';
 
 const CODE = 'abcdefgh23456789';
@@ -103,4 +103,38 @@ test('POST /api/hub/todo/day/ack: needs HUB_SECRET_DAY, marks the task, keeps th
   await stub.fetch('https://list/apply', { method: 'POST', body: JSON.stringify({ ops: [{ op: 'upsert', item: edit }] }) });
   doc = await (await stub.fetch('https://list/export')).json();
   assert.equal(doc.items.aaaaaaaa.cal, '2099-10-23');
+});
+
+test('tickOps: a tick from Day is a tick in To-do; taken back, a repeat takes its next one away', () => {
+  const T = 1762000000000;
+  const at = (id, text, over = {}) => ({ ...item(id, text), updatedAt: T, pos: T, ...over });
+  const items = Object.fromEntries([
+    at('aaaaaaaa', 'Floris claim · 2025-11-01', { cal: '2025-11-01' }),
+    at('bbbbbbbb', 'Bins · 2025-11-01', { done: true, doneAt: T, repeat: { every: 'week', until: null }, series: 'bbbbbbbb' }),
+    at('bbbbbbbb20251108', 'Bins · 2025-11-08', { repeat: { every: 'week', until: null }, series: 'bbbbbbbb' }),
+  ].map((i) => [i.id, i]));
+  const [op, ...more] = tickOps(items, 'aaaaaaaa', true, T + 1000, '2025-11-01');
+  assert.equal(more.length, 0);
+  assert.deepEqual([op.item.done, op.item.doneAt, op.item.updatedAt, op.item.text, op.item.section, op.item.cal], [true, T + 1000, T + 1000, 'Floris claim · 2025-11-01', 'soon', '2025-11-01']);
+  assert.deepEqual(tickOps(items, 'aaaaaaaa', false, T + 1000, '2025-11-01'), [], 'already open');
+  assert.equal(tickOps(items, 'zzzzzzzz', true, T + 1000, '2025-11-01'), null);
+  const back = tickOps(items, 'bbbbbbbb', false, T + 1000, '2025-11-01');
+  assert.deepEqual(back.map((o) => [o.op, o.item.id]), [['upsert', 'bbbbbbbb'], ['delete', 'bbbbbbbb20251108']]);
+  assert.equal(back[0].item.doneAt, null);
+});
+
+test('POST /api/hub/todo/day/tick: needs HUB_SECRET_DAY, ticks, and takes the tick back', async () => {
+  const env = { TODO_LIST: memNamespace(), TODO_CODE: CODE, HUB_SECRET_DAY: SECRET };
+  const stub = env.TODO_LIST.get(env.TODO_LIST.idFromName('todo:' + CODE));
+  const T = Date.now() - 60000;
+  await stub.fetch('https://list/apply', { method: 'POST', body: JSON.stringify({ ops: [{ op: 'upsert', item: { ...item('aaaaaaaa', 'Floris claim · 2099-10-23'), updatedAt: T, pos: T } }] }) });
+  const post = (auth, body) => worker.fetch(new Request('https://hub.example/api/hub/todo/day/tick', { method: 'POST', headers: { 'content-type': 'application/json', ...(auth ? { authorization: 'Bearer ' + auth } : {}) }, body: JSON.stringify(body) }), env);
+  const open = async () => (await (await worker.fetch(new Request('https://hub.example/api/hub/todo/day', { headers: { authorization: 'Bearer ' + SECRET } }), env)).json()).tasks.length;
+  assert.equal((await post(null, { id: 'aaaaaaaa', done: true })).status, 401);
+  assert.equal((await post(SECRET, { id: 'aaaaaaaa' })).status, 400);
+  assert.equal((await post(SECRET, { id: 'zzzzzzzz', done: true })).status, 404);
+  assert.deepEqual(await (await post(SECRET, { id: 'aaaaaaaa', done: true })).json(), { done: true });
+  assert.equal(await open(), 0, 'a ticked task leaves the answer Day reads');
+  assert.equal((await post(SECRET, { id: 'aaaaaaaa', done: false })).status, 200);
+  assert.equal(await open(), 1);
 });

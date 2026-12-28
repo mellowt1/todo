@@ -223,7 +223,7 @@ import { repeatCron } from './repeat.js';
 import { gymCron } from './gym.js';
 import { cleaningCron } from './cleaning.js';
 import { handleTidy } from './tidy.js';
-import { handleTodoDay, handleTodoDayAck } from './dayplan.js';
+import { handleTodoDay, handleTodoDayAck, handleTodoDayTick } from './dayplan.js';
 import { handleTalk } from './talk.js';
 import { handleLee, leePage } from './lee.js';
 import { handleLessons, handleLesson, weekLessons } from './lessons.js';
@@ -465,6 +465,7 @@ const MODULES = {
     if (path === 'digest') return handleDigest(request, env, json);
     if (path === 'todo/day') return handleTodoDay(request, env, json);
     if (path === 'todo/day/ack') return handleTodoDayAck(request, env, json);
+    if (path === 'todo/day/tick') return handleTodoDayTick(request, env, json);
     if (rest[0] === 'energy' && rest[1] === 'day') return handleEnergyDay(request, env, rest.slice(2), json);
     if (path === 'waiting/day') return handleWaitingDay(request, env, json);
     if (rest[0] === 'dread' && rest[1] === 'day') return handleDreadDay(request, env, rest.slice(2), json);

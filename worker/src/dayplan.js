@@ -23,12 +23,23 @@
  * (src/todo.js). The app folds it out of Soon until two days before; on the day src/due.js brings
  * it into Today as before. It is never
  * ticked: a ticked task leaves this route's answer and Day would delete its row. A date changed
- * in To-do no longer matches, so the task shows again until Day confirms the new one. */
+ * in To-do no longer matches, so the task shows again until Day confirms the new one.
+ *
+ * Ticked in Day (Paul, 2026-12-28: "make those three fixes", the third: Day's tick circles work).
+ * The one thing Day changes here:
+ *
+ *   POST /api/hub/todo/day/tick   Bearer HUB_SECRET_DAY, { id, done } -> { done }, 404 when the
+ *                                 task is not on the list
+ *
+ * As a tick in To-do: doneAt now, the text and section stay. Asking for what it already is changes
+ * nothing. A repeating task's next one comes from the cron (src/repeat.js), and goes again when the
+ * tick is taken back while that one is still open. */
 
 import { safeEqual, bearer, cleanOp, ID } from './todo.js';
 import { dueDate } from './due.js';
 import { DUE_END } from './tidy.js';
 import { GYM_ID } from './gym.js';
+import { successor } from './repeat.js';
 import { maskSecrets } from './mask.js';
 import { local, addDays } from './morning.js';
 
@@ -104,6 +115,39 @@ export async function handleTodoDayAck(request, env, json, now = Date.now()) {
       if (!w.ok) throw new Error('apply ' + w.status);
     }
     return json({ marked: ops.length }, request);
+  } catch (e) {
+    return json({ error: 'list unavailable' }, request, 502);
+  }
+}
+
+/* Pure: a tick from Day, or one taken back -> the ops, or null when there is no such task. */
+export function tickOps(items, id, done, now, today = local(now).date) {
+  const it = items[id];
+  if (!it || GYM_ID.test(id)) return null; // a gym day is ticked by its workout (src/gym.js)
+  if (it.done === done) return [];
+  const at = Math.max(now, it.updatedAt + 1);
+  const ops = [cleanOp({ op: 'upsert', item: { ...it, done, doneAt: done ? at : null, updatedAt: at } }, at)];
+  const next = done ? null : items[(successor(it, today, now) || {}).id];
+  if (next && !next.done) ops.push(cleanOp({ op: 'delete', item: { id: next.id, updatedAt: Math.max(now, next.updatedAt + 1) } }, at));
+  return ops.filter(Boolean);
+}
+
+export async function handleTodoDayTick(request, env, json, now = Date.now()) {
+  if (!env.HUB_SECRET_DAY || !safeEqual(bearer(request), env.HUB_SECRET_DAY)) return json({ error: 'unauthorized' }, request, 401);
+  if (request.method !== 'POST') return json({ error: 'method' }, request, 405);
+  if (!env.TODO_LIST || !env.TODO_CODE) return json({ error: 'not configured' }, request, 503);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body.id !== 'string' || !ID.test(body.id) || typeof body.done !== 'boolean') return json({ error: 'id and done required' }, request, 400);
+  try {
+    const stub = env.TODO_LIST.get(env.TODO_LIST.idFromName('todo:' + env.TODO_CODE));
+    const doc = await (await stub.fetch('https://list/export')).json();
+    const ops = tickOps(doc.items || {}, body.id, body.done, now);
+    if (!ops) return json({ error: 'no such task' }, request, 404);
+    if (ops.length) {
+      const w = await stub.fetch('https://list/apply', { method: 'POST', body: JSON.stringify({ ops }), headers: { 'Content-Type': 'application/json' } });
+      if (!w.ok) throw new Error('apply ' + w.status);
+    }
+    return json({ done: body.done }, request);
   } catch (e) {
     return json({ error: 'list unavailable' }, request, 502);
   }
