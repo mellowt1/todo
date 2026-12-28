@@ -42,8 +42,9 @@ export function gymOps(doc, s, now) {
   // Today's task, when today is a planned gym day with no workout yet.
   if (s.days.some(Boolean) && planDay(s, now) === today && !worked.has(today)) {
     const id = gymId(today), next = planNext(s, today), text = gymText(next && next.name, today), have = doc.items[id];
-    // Only a text this file wrote is changed: one of Lift's routines, nothing added by Paul.
-    const ours = have && [...(s.rotation || []), null].some((n) => gymText(n, today) === have.text);
+    // Only a text this file wrote is changed: one of Lift's routines or a few joined by +, nothing added by Paul.
+    const names = s.rotation || [], was = have && /^Gym: (.*) · \d{4}-\d\d-\d\d$/.exec(have.text);
+    const ours = was && have.text === gymText(was[1], today) && (was[1] === 'workout' || names.includes(was[1]) || was[1].split(' + ').every((n) => names.includes(n)));
     if (ours && !have.done && have.text !== text) ops.push({ op: 'upsert', item: { ...have, text, updatedAt: at(have) } });
     if (!have && doc.tombs[id] === undefined) {
       ops.push({ op: 'upsert', item: { id, text, section: 'today', done: false, doneAt: null, updatedAt: now, pos: now } });

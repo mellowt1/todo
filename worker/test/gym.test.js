@@ -34,6 +34,9 @@ test('another routine put on today renames the open task, not one Paul wrote him
   const ops = gymOps(doc('Gym: Back · 2026-11-05'), chest, NOW);
   assert.deepEqual(ops.map((o) => [o.op, o.item.id, o.item.text]), [['upsert', 'gym20261105', 'Gym: Chest · 2026-11-05']]);
   assert.deepEqual(gymOps(doc('Gym: Chest · 2026-11-05'), chest, NOW), []);
+  assert.equal(gymOps(doc('Gym: Back + Chest · 2026-11-05'), chest, NOW)[0].item.text, 'Gym: Chest · 2026-11-05');
+  assert.equal(gymOps(doc('Gym: Back · 2026-11-05'), lift({ next: { name: 'Back + Chest', items: [] }, nextDay: TODAY }), NOW)[0].item.text, 'Gym: Back + Chest · 2026-11-05');
+  assert.deepEqual(gymOps(doc('Gym: Back + call mum · 2026-11-05'), chest, NOW), []);
   assert.deepEqual(gymOps(doc('Gym: Back with Sam · 2026-11-05'), chest, NOW), []);
   assert.deepEqual(gymOps(doc('Gym: Back · 2026-11-05', true), chest, NOW), []);
 });
