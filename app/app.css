@@ -1106,13 +1106,14 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
    Things 3 for the arrangement (Today and This evening, Soon by date, Someday), Tiimo for the rows (a
    white card, a line icon, the ring at the right), Day for the colours. */
 :root {
+  --k-home: #3F7A5C; --k-admin: #2F7383; --k-work: #5B62A3; --k-fun: #B4602F; --k-body: #A34D6B;
   --card-shadow: 0 1px 2px rgba(40, 34, 20, .07);
   --box: 26px; --box-r: var(--r-pill); --gap: 8px; --r-row: 19px;
   --gut-l: max(16px, env(safe-area-inset-left)); --gut-r: max(16px, env(safe-area-inset-right));
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --card-shadow: none;
+    --k-home: #8CC7A5; --k-admin: #85C2CF; --k-work: #A9AFE6; --k-fun: #EBA67C; --k-body: #E29DB7; --card-shadow: none;
   }
 }
 h1 { line-height: 46px; }
@@ -1132,13 +1133,19 @@ h1 { line-height: 46px; }
 .row + .row::before { content: none; }
 .row-inner { align-items: center; gap: 13px; min-height: 62px; padding: 9px 16px; background: var(--card); border-radius: var(--r-row); }
 .row.pressing .row-inner, .row.menu-open .row-inner { background: var(--surface); }
-.row .pic { display: grid; place-items: center; width: 26px; height: 26px; flex: none; color: var(--secondary); }
+.row .pic { order: 1; }
 .row .text { order: 2; }
 .row .link { order: 3; margin: -10px -8px -10px -12px; }
 .row .wsnooze { order: 3; }
 .row .move-btn { order: 4; }
 .row .circle, .row .circle-static { order: 5; margin: 0; }
-.pic { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: var(--r-pill); }
+.pic { display: grid; place-items: center; width: 26px; height: 26px; flex: none; color: var(--k); }
+.k-home { --k: var(--k-home); }
+.k-admin { --k: var(--k-admin); }
+.k-work { --k: var(--k-work); }
+.k-fun { --k: var(--k-fun); }
+.k-body { --k: var(--k-body); }
+.row .circle:not(.checked) { border-color: color-mix(in srgb, var(--k) 78%, var(--card)); }
 .pic svg { fill: currentColor; }
 .row .text { flex-direction: column; align-items: stretch; gap: 1px; line-height: 22px; }
 .row .text .tname { flex: none; font-weight: 500; }

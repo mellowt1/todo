@@ -1123,7 +1123,7 @@
       '<svg class="ic" width="20" height="20"><use href="#i-link"/></svg></a>';
   }
 
-  /* Pictures (2026-12-28): a thin line icon in one quiet grey, no colours or circles ("de-kiddify", Paul),
+  /* Pictures (2026-12-28): a thin line icon, no circle behind it, in the muted colour of its kind (TASK_KINDS),
    * read from the task's words, then from the skill Tidy gave it. A plain one says less but is never
    * wrong, so each rule asks for a whole word. Dutch, Spanish and English. First match wins. */
   const PICS = [
@@ -1156,11 +1156,18 @@
     [/\b(read|book|study|lezen|boek)\b/i, 'book'],
   ];
   const SKILL_PIC = { slayer: 'work', defence: 'receipt', thieving: 'card', herblore: 'aid', construction: 'wrench', smithing: 'laptop', crafting: 'brush', cooking: 'fork', farming: 'plant', sailing: 'fly', magic: 'book', runecraft: 'book', firemaking: 'users' };
-  function picHtml(it) {
+  // The colour says what kind of task it is: home, money and post, work, people and pets and fun, body.
+  // The row carries it, for the icon and the ring.
+  const TASK_KINDS = {
+    home: 'house broom trash cart fork plant wrench wifi', admin: 'receipt card calc chart plane phone list', work: 'work laptop users brush book',
+    fun: 'coffee paw game cake fly train bike', body: 'barbell aid scissors',
+  };
+  const KIND_OF = Object.fromEntries(Object.entries(TASK_KINDS).flatMap(([k, v]) => v.split(' ').map((p) => [p, k])));
+  function picOf(it) {
     const words = nameParts(it).name.replace(FOR_WHOM, (m, who) => (NOT_A_PERSON.has(who) ? m : ''));
     const hit = PICS.find(([re]) => re.test(words));
     const pic = hit ? hit[1] : SKILL_PIC[it.skill] || (it.appt === true ? 'users' : 'list');
-    return '<span class="pic" aria-hidden="true"><svg width="23" height="23"><use href="#p-' + pic + '"/></svg></span>';
+    return { kind: KIND_OF[pic] || 'admin', html: '<span class="pic" aria-hidden="true"><svg width="23" height="23"><use href="#p-' + pic + '"/></svg></span>' };
   }
 
   // day: in Soon, the date column at the left, on the first task of each day.
@@ -1170,13 +1177,14 @@
     const moves = eve + SECTIONS.filter(placeShown).filter((s) => !(eve && s === 'today')).map((s) =>
       '<button data-move="' + s + '"' + (s === it.section ? ' aria-current="true" tabindex="-1"' : '') + '>' + LABEL[s] + '</button>').join('');
     const w = chaseOf(it);
-    return '<li class="row' + (enter ? ' enter' : '') + (w ? ' chase' : '') + (day !== undefined ? ' dated' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
+    const pic = picOf(it);
+    return '<li class="row k-' + pic.kind + (enter ? ' enter' : '') + (w ? ' chase' : '') + (day !== undefined ? ' dated' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
       (day || '') +
       '<div class="swipe-done" aria-hidden="true"><svg class="ic ic-2" width="24" height="24"><use href="#i-check"/></svg></div>' +
       '<div class="swipe-move"><span class="move-group">' + moves + '</span></div>' +
       '<div class="row-inner">' +
       '<button class="circle" aria-label="Mark done" aria-describedby="t-' + it.id + '"><svg class="ic ic-2" width="16" height="16"><use href="#i-check"/></svg></button>' +
-      picHtml(it) +
+      pic.html +
       '<div class="text" id="t-' + it.id + '" role="button">' + textHtml(it) + '</div>' +
       linkHtml(it) +
       (w ? '<button class="wsnooze" data-snooze="' + esc(w.id) + '" aria-label="Snooze ' + SNOOZE_DAYS + ' days" aria-describedby="t-' + it.id + '">Snooze ' + SNOOZE_DAYS + ' d</button>' : '') +
