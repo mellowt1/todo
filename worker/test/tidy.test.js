@@ -67,17 +67,21 @@ test('toPlace: a lane wins, a date picks Today or Soon, an undated appointment s
   assert.equal(toPlace({ place: 'others' }, null, T), 'others');
   assert.equal(toPlace({ place: 'keep' }, '2026-11-09', T), 'soon', 'a later date goes to Soon');
   assert.equal(toPlace({ place: 'someday' }, '2026-11-09', T), 'soon');
-  assert.equal(toPlace({ place: 'soon' }, '2026-11-04', T), 'today', 'due today is Today');
+  assert.equal(toPlace({ place: 'keep' }, '2026-11-04', T), 'today', 'due today is Today');
+  assert.equal(toPlace({ place: 'soon' }, null, T), null, 'Soon needs a date');
+  assert.equal(toPlace({ place: 'fun' }, null, T), null, 'Fun is gone');
   assert.equal(toPlace({ place: 'keep', appointment: true }, null, T), 'today', 'an appointment with no date stays in sight');
   assert.equal(toPlace({ place: 'someday', appointment: true }, null, T), 'today');
   assert.equal(toPlace({ place: 'keep' }, null, T), null);
   assert.equal(toPlace({ place: 'someday' }, null, T), 'someday');
   assert.equal(toPlace({ place: 'kitchen' }, null, T), null, 'anything unknown stays put');
   assert.equal(toPlace(null, null, T), null);
-  assert.equal(toPlace({ place: 'fun', appointment: true }, T, T), 'today', 'archery at 20:00 today is Today, not Fun');
-  assert.equal(toPlace({ place: 'fun', appointment: true }, '2026-11-20', T), 'soon', 'an appointment never goes to Build or Fun');
-  assert.equal(toPlace({ place: 'others', appointment: true }, '2026-11-20', T), 'others', 'but may go to Others');
-  assert.equal(toPlace({ place: 'fun' }, T, T), 'today', 'due today is Today, lane or not');
+  assert.equal(toPlace({ place: 'build', appointment: true }, T, T), 'today', 'an appointment today is Today');
+  assert.equal(toPlace({ place: 'build', appointment: true }, '2026-11-20', T), 'soon', 'an appointment never goes to Build');
+  assert.equal(toPlace({ name: 'Grandpa: Dentist', place: 'others', appointment: true }, '2026-11-20', T), 'others', 'but may go to People when it is for someone');
+  assert.equal(toPlace({ name: 'Koffie met Rik', place: 'others' }, null, T), 'others', 'seeing someone, no day yet: People');
+  assert.equal(toPlace({ name: 'Koffie met Rik', place: 'others' }, '2026-11-20', T), 'soon', 'with a day it is a plan: Soon');
+  assert.equal(toPlace({ place: 'build' }, T, T), 'today', 'due today is Today, lane or not');
 });
 
 test('the route: place and appointment come back; a time without a date never makes one up', async () => {

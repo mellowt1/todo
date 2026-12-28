@@ -27,6 +27,11 @@
  *
  *   -> { text, changed, kind, energy, place, appt, skill, repeat? }   place null: leave it where it is
  *
+ * The lanes of the new To-do (Paul, 2026-12-28): People (still "others" here: what he does for or
+ * owes someone, and who he wants to see, with no day yet) and Build. Fun is gone: leisure is an
+ * ordinary task (he moved "Swim" and "Sauna" back to Today himself). Soon is only for a date, so
+ * Claude never picks it; toPlace does, from the date.
+ *
  * The skill (Paul, 2026-11-04: "not every task is woodcutting, it can be a task plus job
  * application"): the OSRS skill the task trains besides Woodcutting (TASK_SKILLS, src/hiscores.js
  * pays it on the tick), or null for an ordinary task. The same call; SKILL_LINES says which is which.
@@ -39,7 +44,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
-import { CODE, safeEqual, MAX_TEXT, cleanText, LANES, TASK_SKILLS } from './todo.js';
+import { CODE, safeEqual, MAX_TEXT, cleanText, TASK_SKILLS } from './todo.js';
 import { anthropic, bumpUsage, dayOf } from './intake.js';
 
 export const TIDY_MODEL = 'claude-haiku-5-5'; // also words a letter's next step (letters.js) and back-fills skills (taskskills.js)
@@ -60,7 +65,7 @@ const Tidy = z.object({
   time: z.string().nullable().describe('HH:MM, 24-hour, when the line names a clock time, else null'),
   kind: z.enum(['task', 'ask', 'write']).describe('task: something to do or remember (the default). ask: a question for Claude to answer now. write: Paul asks Claude to write a message for him'),
   energy: z.enum(['wired', 'normal', 'drained']).describe('the energy the task takes: wired (needs real focus), normal (ordinary, some thinking), drained (small and easy)'),
-  place: z.enum(['keep', 'today', 'soon', 'someday', 'build', 'fun', 'others']).describe('where the task belongs; keep when unsure'),
+  place: z.enum(['keep', 'today', 'someday', 'build', 'others']).describe('where the task belongs; keep when unsure'),
   appointment: z.boolean().describe('true when Paul has to be somewhere, or on a call, at a set moment'),
   skill: z.enum([...TASK_SKILLS, 'none']).describe('the one OSRS skill the task trains besides Woodcutting; none for an ordinary task'),
 });
@@ -83,7 +88,9 @@ export const SKILL_LINES = [
   'firemaking: people and social life: invites, replies, birthdays, presents, meeting friends ("Thanksgiving invite", "Answer Chris")',
   'none: anything else ("Upload mom\'s books", "Print Olivia label"). When unsure between a skill and none, none.',
 ];
-export const PLACES = ['today', 'soon', 'someday', ...LANES];
+// What Claude may pick. Not "soon" (a date decides that) and not "fun" (gone; todo.js still knows it for old tasks).
+export const PLACES = ['today', 'someday', 'build', 'others'];
+const NAMED = /^\p{Lu}[\p{L}'-]{1,23}: /u; // "Grandpa: ...", as app/app.js (FOR_WHOM)
 export const KINDS = ['task', 'ask', 'write'];
 
 /* Frozen per deploy. Today's date goes in the user message. */
@@ -97,7 +104,7 @@ export const SYSTEM = [
   'Never add anything he did not write. If the line is already clean, return it unchanged.',
   'kind: almost every line is "task", also a note to himself phrased as a question ("call mum?", "ask Mark about Saturday", "text Olivia"). Use "ask" only when he asks you a question that wants an answer now ("what do I have on Thursday?", "how long do I boil an egg", "wat is de deadline van de huurtoeslag"). Use "write" only when he asks you to write the words of a message, email or reply for him ("write to the landlord that the heater is broken", "draft a WhatsApp to mum saying I land at 8", "mail de gemeente dat ik verhuisd ben"). When unsure, "task".',
   'energy: your guess at the energy the task takes, which Paul confirms himself. "wired": needs real focus or drive (building, writing, applying for a job, a hard conversation, anything long or new). "normal": an ordinary task with some thinking (a meeting, booking, sorting out an account). "drained": small and easy, fine on a tired evening (buy, text, return, look up one thing). When unsure between two, the lower one.',
-  'place: "keep" (the default, and whenever unsure). "build": an idea, bug or feature for one of his own apps or sites (To-do, Day, Morning, Lift, Kitchen, Feeling, Door, Odysseus, Runway, paul-hub, his website). "fun": leisure, games, hobbies, a match to watch. "others": done for or on behalf of someone else (Grandpa, Nick, Olivia, Dad, Mom, a friend); then the name starts with that person and a colon, or keeps the "Name:" he wrote. His own task that only names someone is not others ("Call dad", "Tell Nick to split payments"). "someday" only when he says so (someday, ooit, algún día); "soon" for soon, this week, binnenkort; "today" for today, now. A dated line is "keep" unless it is for a lane.',
+  'place: "keep" (the default, and whenever unsure). "build": an idea, bug or feature for one of his own apps or sites (To-do, Day, Morning, Lift, Kitchen, Feeling, Door, Odysseus, Runway, paul-hub, his website). "others": his People list, two sorts. One: done for, on behalf of or owed to someone else (Grandpa, Nick, Olivia, Dad, Mom, a friend); then the name starts with that person and a colon, or keeps the "Name:" he wrote. Two: someone he wants to see, or ask to meet, socially and with no day yet (a coffee, koffie, lunch, dinner, drinks, a game together); then the name stays as he wrote it, without a colon, and it is not an appointment. With a day it is "keep". His own task that only names someone is not others ("Call dad", "Tell Nick to split payments", "Meeting with Martijn"). "someday" only when he says so or says there is no hurry (someday, ooit, algún día, no rush); "today" for today, now. Sport, sauna, games, hobbies and other leisure are ordinary tasks: "keep". "soon" and "this week" name no day: "keep". A dated line is "keep" unless it is for build or done for someone. His older corrections may show [soon] or [fun]: soon now only follows from a date, and fun is gone.',
   'appointment: true when he has to be somewhere, or on a call or meeting with someone, at a set moment (doctor, psychologist, dentist, vet, haircut, a class, an afspraak or cita, a name with a time like "Peronik 12:45"). False otherwise, also for arranging one ("Book a haircut", "Change doctors") and for calls he can make any time ("Call Capital One"). Never add a date or time an appointment does not have.',
   'skill: the one skill the task trains besides Woodcutting (every task pays that). The main thing the task is about decides:',
   ...SKILL_LINES.map((l) => '- ' + l),
@@ -108,6 +115,9 @@ export const SYSTEM = [
   '"dentist friday 2pm" -> name "Dentist", due "2026-10-23", time "14:00", kind "task", place "keep", appointment true',
   '"psychologist visit" -> name "Psychologist visit", due null, time null, kind "task", place "keep", appointment true',
   '"order bed frame for grandpa" -> name "Grandpa: Order bed frame", due null, time null, kind "task", place "others", appointment false',
+  '"koffie met rik" -> name "Koffie met Rik", due null, time null, kind "task", place "others", appointment false',
+  '"lunch with ana friday" -> name "Lunch with Ana", due "2026-10-23", time null, kind "task", place "keep", appointment true',
+  '"go for a swim" -> name "Go for a swim", due null, time null, kind "task", place "keep", appointment false',
   '"day doesnt pick up airpods mic" -> name "Day doesn\'t pick up the AirPods mic", due null, time null, kind "task", place "build", appointment false',
   '"text mark about saturday" -> name "Text Mark about Saturday", due null, time null, kind "task", place "keep", appointment false',
   '"what do i have on thursday" -> name "What do I have on Thursday", due null, time null, kind "ask"',
@@ -196,14 +206,16 @@ export function withRepeat(text, today) {
 }
 
 /* Pure: Claude's place and appointment -> where the app puts a new task (null: where it is).
- * Due today or before is Today (the hub would move it there anyway, src/due.js). A lane wins over
- * a later date, except Build and Fun for an appointment: a later date is Soon, and the hub brings
- * it back on its day. An appointment with no date stays in Today, seen until it has one. */
+ * Due today or before is Today (the hub would move it there anyway, src/due.js). A later date is
+ * Soon, and the hub brings it back on its day, except a task for Build (not an appointment) and one
+ * done for someone ("Grandpa: ..."): those stay in their lane. Seeing someone on a day is Soon like
+ * any other plan. An appointment with no date stays in Today, seen until it has one. */
 export function toPlace(out, due, today) {
   const p = out && PLACES.includes(out.place) ? out.place : null;
   const appt = !!out && out.appointment === true;
   if (due && due <= today) return 'today';
-  if (p && LANES.includes(p) && (!appt || p === 'others')) return p;
+  if (p === 'build' && !appt) return p;
+  if (p === 'others' && (!due || NAMED.test(out.name || ''))) return p;
   if (due) return 'soon';
   if (appt) return 'today';
   return p;

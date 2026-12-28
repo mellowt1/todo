@@ -59,6 +59,7 @@
  */
 
 // Lanes (2026-10-21) are sections too: tasks kept apart from the three, on the app's Lanes tab.
+// "others" is People in the app since 2026-12-28; "fun" is gone there and stays only so old tasks remain valid.
 export const LANES = ['build', 'fun', 'others'];
 export const SECTIONS = ['today', 'soon', 'someday', ...LANES];
 export const ENERGY = ['wired', 'normal', 'drained'];
