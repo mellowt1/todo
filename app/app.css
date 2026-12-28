@@ -1,14 +1,9 @@
-/* To-do. The look of 2026-12-28 (his pick A): arranged like Things 3, rows like Tiimo, in Day's own type
-   and colours. The look's own rules are at the end of this file. */
-/* Instrument Sans and Newsreader (OFL, fonts/*-OFL.txt), the same files as Day, served with the app so it
-   works offline. Newsreader's line metrics are patched for Safari, so a fresh download sits too high. */
+/* To-do. The look of 2026-12-28 (his pick A): arranged like Things 3, rows like Tiimo, in Day's colours
+   and To-do's own type, Geist (Paul, 2026-12-28). The look's own rules are at the end of this file. */
+/* Geist (OFL, fonts/geist-OFL.txt), latin, one variable file served with the app so it works offline. */
 @font-face {
-  font-family: 'Instrument Sans'; font-style: normal; font-weight: 400 700; font-display: swap;
-  src: url(fonts/instrument-sans.woff2) format('woff2');
-}
-@font-face {
-  font-family: 'Newsreader'; font-style: normal; font-weight: 400 800; font-display: swap;
-  src: url(fonts/newsreader.woff2) format('woff2');
+  font-family: 'Geist'; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url(fonts/geist.woff2) format('woff2');
 }
 :root {
   --bg: #F3F1EC;
@@ -51,8 +46,7 @@
   /* Side gutters clear the notch and the rounded corners in landscape. */
   --gut-l: max(20px, env(safe-area-inset-left));
   --gut-r: max(20px, env(safe-area-inset-right));
-  --font: 'Instrument Sans', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
-  --display: 'Newsreader', ui-serif, Georgia, serif;
+  --font: 'Geist', -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
   --thumb-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.06);
   --bar-bg: rgba(255, 255, 255, .92);
   --bar-shadow: 0 1px 2px rgba(40, 34, 20, .10), 0 8px 24px rgba(40, 34, 20, .14);
@@ -78,7 +72,7 @@
   --dur-exit: var(--t-exit);
   --dist: 1;           /* 0 under reduced motion: slides become fades */
   /* Three type sizes per screen; weight and colour carry the rest. */
-  --fs-title: 41px;
+  --fs-title: 36px;
   --fs-body: 17px;
   --fs-meta: 13px;
   color-scheme: light dark;
@@ -1110,7 +1104,7 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
 
 /* ---------- The look of 2026-12-28 ----------
    Things 3 for the arrangement (Today and This evening, Soon by date, Someday), Tiimo for the rows (a
-   round picture, a white card, the ring at the right), Day for the type and the colours. */
+   round picture, a white card, the ring at the right), Day for the colours. */
 :root {
   --teal: #D8EAED; --teal-ink: #1F6A78; --yellow: #FAE7AB; --yellow-ink: #7D5A0C; --green: #DDEBDF; --green-ink: #2E6650;
   --orange: #FFE0CF; --orange-ink: #A3440F; --plum: #F6E4EB; --plum-ink: #8A3F5F;
@@ -1124,9 +1118,7 @@ main.drop-files .list { outline: 2px dashed var(--accent-text); outline-offset: 
     --orange: #4A2D1E; --orange-ink: #FFA877; --plum: #42293A; --plum-ink: #EBA9C5; --card-shadow: none;
   }
 }
-body { letter-spacing: 0; }
-h1, .sublabel-eve, .sublabel-month, .sublabel-lane, .day b, .sheet-title { font-family: var(--display); font-feature-settings: "lnum" 1; }
-h1 { font-weight: 600; letter-spacing: -0.015em; line-height: 46px; }
+h1 { line-height: 46px; }
 .top { padding-bottom: 14px; }
 .title-row { order: -1; min-height: 46px; padding-left: 4px; }
 .date-line { margin: 2px 0 0; padding-left: 4px; font-size: 16px; line-height: 22px; font-weight: 400; }
@@ -1157,7 +1149,7 @@ h1 { font-weight: 600; letter-spacing: -0.015em; line-height: 46px; }
 .t-orange { background: var(--orange); color: var(--orange-ink); }
 .t-plum { background: var(--plum); color: var(--plum-ink); }
 .row .text { flex-direction: column; align-items: stretch; gap: 1px; line-height: 22px; }
-.row .text .tname { flex: none; font-weight: 600; }
+.row .text .tname { flex: none; font-weight: 500; }
 .row .tmeta { align-items: center; gap: 8px; font-size: 14px; line-height: 19px; color: var(--secondary); }
 .row .tmeta .tdue, .row .trep, .row .tsub { font-size: 14px; }
 .row .tmeta .tdue:has(> .sr-only:only-child) { display: contents; }
@@ -1175,13 +1167,13 @@ h1 { font-weight: 600; letter-spacing: -0.015em; line-height: 46px; }
 .row.dated.collapsing, .row.dated.sliding, .row.dated.swipe-l, .row.dated.swipe-r { overflow: hidden; }
 .row.dated:is(.collapsing, .sliding, .swipe-l, .swipe-r) .day { visibility: hidden; }
 .day { position: absolute; left: -56px; top: 7px; width: 48px; text-align: center; font-size: 13px; line-height: 17px; color: var(--secondary); }
-.day b { display: block; font-size: 29px; line-height: 30px; font-weight: 600; color: var(--text); }
+.day b { display: block; font-size: 24px; line-height: 28px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: var(--text); }
 .row.dated:has(> .day):not(:first-child) { margin-top: 14px; }
 .sublabel + .row.dated:has(> .day):not(:first-child) { margin-top: 0; }
 
 .sublabel { padding: 20px var(--gut-r) 8px calc(var(--gut-l) + 4px); }
 :is(.sublabel-eve, .sublabel-month, .sublabel-lane), .sublabel:not([class*="sublabel-"]) {
-  padding-top: 16px; padding-bottom: 11px; font-family: var(--display); font-size: 26px; line-height: 30px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text);
+  padding-top: 16px; padding-bottom: 11px; font-size: 21px; line-height: 28px; font-weight: 650; letter-spacing: -0.025em; text-transform: none; color: var(--text);
 }
 .sublabel-lane span { display: none; }
 .sublabel-person { font-size: 15px; font-style: normal; font-weight: 600; letter-spacing: 0; text-transform: none; padding-top: 6px; }
@@ -1193,17 +1185,17 @@ h1 { font-weight: 600; letter-spacing: -0.015em; line-height: 46px; }
 #switcher button { height: 50px; font-weight: 600; }
 .fab { width: 60px; height: 60px; }
 .sheet-primary, .chip-opts .seg button[aria-checked="true"], .pick-do, .card-done { background: var(--text); color: var(--bg); border-radius: var(--r-pill); }
-.sheet-title { font-size: 23px; font-weight: 600; letter-spacing: 0; }
+.sheet-title { font-size: 19px; font-weight: 650; letter-spacing: -0.02em; }
 .pick-name { font-weight: 600; }
 
 /* Done: the week and what it paid, then the days. */
-.dhead { font-family: var(--display); font-size: 23px; line-height: 28px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); align-items: baseline; }
-.dhead[data-xp]::after { font-family: var(--font); font-size: 14px; }
+.dhead { font-size: 19px; line-height: 26px; font-weight: 650; letter-spacing: -0.02em; text-transform: none; color: var(--text); align-items: baseline; }
+.dhead[data-xp]::after { font-size: 14px; letter-spacing: 0; }
 .drow + .drow::before { left: 40px; }
 .week { background: var(--card); box-shadow: var(--card-shadow); }
 
 @media (min-width: 900px) {
-  :root { --fs-title: 41px; --gut-l: 0px; --gut-r: 0px; }
+  :root { --fs-title: 36px; --gut-l: 0px; --gut-r: 0px; }
   .sidebar { --gut-l: 0px; }
   .row { margin: 0 0 var(--gap); border-radius: var(--r-row); }
   .row.dated { margin-left: 56px; }
@@ -1213,12 +1205,12 @@ h1 { font-weight: 600; letter-spacing: -0.015em; line-height: 46px; }
   .row:hover .row-inner, .row:focus-visible .row-inner { background: color-mix(in srgb, var(--card) 70%, var(--bg)); }
   .row .link { margin: 0; }
   .sublabel { padding-left: 4px; }
-  .brand { font-family: var(--display); font-size: 25px; font-weight: 600; }
+  .brand { font-size: 19px; letter-spacing: -0.02em; }
   .brand::before { content: none; }
   .nav-item[aria-current="page"] { background: var(--card); color: var(--text); }
   .title-row { justify-content: flex-start; gap: 6px; }
   .title-row h1 { flex: 1; }
 }
 @media (max-width: 350px) {
-  #switcher button { padding: 0 6px; font-size: 14px; }
+  #switcher button { padding: 0 4px; font-size: 13px; }
 }
