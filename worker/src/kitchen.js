@@ -2,7 +2,7 @@
  *
  * Pure functions only, so they can be tested in Node without a Worker runtime.
  *
- * Six record types, each merged on its own (newest updatedAt wins, deletes leave a
+ * Seven record types, each merged on its own (newest updatedAt wins, deletes leave a
  * tombstone), so two phones editing different things never lose each other's work:
  *
  *   recipe  { id, title, servings, time, veg, ingredients: [{ qty, unit, item, aisle, group? }], steps: [text], notes }
@@ -14,12 +14,15 @@
  *   dough   { id: "dough", size, count, thickness, gf, night, tweaks, toppings }   one settings record;
  *           toppings { pizza: [{ qty, unit, item, aisle }], flammkuchen: [...] } go on the list each such night
  *   staple  { id: "<item key>", on }                in the house as a rule: off the list in every week
+ *   photo   { id, recipeId, day, shown }           a picture of a dish he made on a day; the dish shows the one with
+ *           the newest shown (ms), or its book photo when that is 0. The picture itself is kept beside the
+ *           records (kitchen-store.js, p:<id>) and has its own route.
  *
  * Every record also carries updatedAt (ms since epoch) and its type. An op is
  *   { op: "upsert", type, item }   or   { op: "delete", type, item: { id, updatedAt } }
  */
 
-export const TYPES = ['recipe', 'day', 'extra', 'tick', 'dough', 'staple'];
+export const TYPES = ['recipe', 'day', 'extra', 'tick', 'dough', 'staple', 'photo'];
 // The shop's order. app/logic.js has the same list; keep the two identical.
 export const AISLES = ['produce', 'bread', 'dairy', 'meat', 'vegetarian', 'pasta', 'tins', 'baking', 'spices', 'frozen', 'drinks', 'household', 'other'];
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -35,7 +38,7 @@ const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const LIMITS = {
   title: 200, time: 40, unit: 20, item: 120, group: 60, step: 1000, steps: 40, ingredients: 80,
   notes: 4000, dayText: 200, extraText: 200, qty: 40, key: 120, servings: 50,
-  recipeBytes: 60000, ops: 200, rows: 20000, toppings: 30,
+  recipeBytes: 60000, photoBytes: 1500000, ops: 200, rows: 20000, toppings: 30,
 };
 // Baker's percentages the dough may be tweaked to, in percent of the flour.
 export const TWEAKS = { water: [40, 100], yeast: [0, 5], salt: [0, 6], sugar: [0, 10], oil: [0, 15], gfWater: [40, 110] };
@@ -246,6 +249,16 @@ function cleanDay(it) {
   return { value: { kind: 'pizza', recipeId: null, text, servings } };
 }
 
+function cleanPhoto(it) {
+  if (typeof it.recipeId !== 'string' || !ID.test(it.recipeId)) return bad('recipeId');
+  if (!validDate(it.day)) return bad('day');
+  if (!int(it.shown, 0, 8.64e15)) return bad('shown');
+  return { value: { recipeId: it.recipeId, day: it.day, shown: it.shown } };
+}
+
+// A JPEG, by its first bytes: the only thing the photo route stores.
+export const isJpeg = (b) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+
 function cleanExtra(it) {
   if (!validWeek(it.week)) return bad('week');
   const text = cleanLine(it.text, LIMITS.extraText);
@@ -309,6 +322,7 @@ export function validId(type, id) {
   switch (type) {
     case 'recipe':
     case 'extra':
+    case 'photo':
       return ID.test(id);
     case 'day': {
       const [week, day, who, meal, more] = id.split(':');
@@ -349,6 +363,7 @@ export function cleanOp(raw, now = Date.now()) {
   if (type === 'recipe') out = cleanRecipe(it);
   else if (type === 'day') out = cleanDay(it);
   else if (type === 'extra') out = cleanExtra(it);
+  else if (type === 'photo') out = cleanPhoto(it);
   else if (type === 'tick' || type === 'staple') out = typeof it.on === 'boolean' ? { value: { on: it.on } } : bad('on');
   else out = cleanDough(it);
   if (out.error) return null;

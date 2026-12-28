@@ -7,6 +7,8 @@
  * Storage, one row per record (the storage API on the SQLite backend):
  *   r:<type>:<id>  the record, type included
  *   t:<type>:<id>  deletedAt, the tombstone of a deleted record
+ *   p:<id>         the picture of a photo record, JPEG bytes; it goes when its record does.
+ *                  Never in an answer with records, nor in the export.
  *   meta           { rev, updated, count, pruned }
  *   a:<base>       { date, away, seq }  Paul out for dinner, set by the hub (src/dinner.js);
  *                  never a title. Every answer lists the dates as away: ["YYYY-MM-DD"].
@@ -107,6 +109,7 @@ export class KitchenData {
       const ai = doc.items[k];
       const at = doc.tombs[k];
       if (ai !== bi) { if (ai) puts['r:' + k] = ai; else dels.push('r:' + k); }
+      if (!ai && k.startsWith('photo:')) dels.push('p:' + k.slice(6));
       if (at !== bt) { if (at !== undefined) puts['t:' + k] = at; else dels.push('t:' + k); }
       count += (ai ? 1 : 0) - (bi ? 1 : 0);
     }
@@ -130,6 +133,17 @@ export class KitchenData {
     return { rev: meta.rev, updated: meta.updated, items: await this.items(), away: await this.awayDates(), skipped };
   }
 
+  /* The picture of a photo record. Its record comes first, so nothing is kept that no dish shows. */
+  async savePhoto(id, bytes) {
+    if (!(await this.s.get('r:photo:' + id))) return false;
+    await this.s.put('p:' + id, bytes);
+    return true;
+  }
+
+  async photo(id) {
+    return (await this.s.get('p:' + id)) || null;
+  }
+
   async exportAll() {
     const m = await this.meta();
     const tombs = {};
@@ -147,6 +161,12 @@ export async function kitchen(env, code, path, body) {
   const init = body === undefined ? {} : { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } };
   const r = await stub.fetch('https://kitchen' + path, init);
   return { status: r.status, data: await r.json() };
+}
+
+/* A picture, in (bytes given) or out. Answers the store's own Response. */
+export function kitchenPhoto(env, code, id, bytes) {
+  const stub = env.KITCHEN_STORE.get(env.KITCHEN_STORE.idFromName('kitchen:' + code));
+  return stub.fetch('https://kitchen/photo?id=' + id, bytes ? { method: 'POST', body: bytes } : {});
 }
 
 /* The Durable Object class. Reached only from the Worker, never from the internet. */
@@ -174,6 +194,15 @@ export class KitchenStore {
       case '/away':
         out = await d.setAway(await request.json());
         break;
+      case '/photo': {
+        const id = url.searchParams.get('id');
+        if (request.method === 'POST') {
+          const ok = await d.savePhoto(id, new Uint8Array(await request.arrayBuffer()));
+          return Response.json(ok ? { ok: true } : { error: 'no record' }, { status: ok ? 200 : 409 });
+        }
+        const bytes = await d.photo(id);
+        return bytes ? new Response(bytes) : new Response('not found', { status: 404 });
+      }
       case '/export':
         out = await d.exportAll();
         break;

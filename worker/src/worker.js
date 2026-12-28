@@ -29,6 +29,8 @@
  *   GET  /api/kitchen/:code?since=<rev> -> { unchanged: true, rev } when nothing moved
  *   POST /api/kitchen/:code/ops         <- { ops: [{ op: "upsert" | "delete", type, item }] }
  *                                       -> { rev, updated, items, rejected: [index, ...] }
+ *   POST /api/kitchen/:code/photo/:id   <- a JPEG up to 1.5 MB, for a photo record that is there (409 when not)
+ *   GET  /api/kitchen/:code/photo/:id   -> the JPEG
  *
  * German tutor calls (src/german.js; the PC pushes, Odysseus reads):
  *   POST /api/german/week     Bearer <GERMAN_PUSH_TOKEN>  <- { calls: [...] }  -> { ok: true, count }
@@ -200,8 +202,8 @@
 
 import { CODE, cleanBatch, safeEqual, bearer } from './todo.js';
 import { handleMorning, putProjects } from './morning.js';
-import { cleanBatch as cleanKitchenBatch, cleanRecipe, ID as KITCHEN_ID } from './kitchen.js';
-import { kitchen } from './kitchen-store.js';
+import { cleanBatch as cleanKitchenBatch, cleanRecipe, ID as KITCHEN_ID, LIMITS as KITCHEN_LIMITS, isJpeg } from './kitchen.js';
+import { kitchen, kitchenPhoto } from './kitchen-store.js';
 import { handleGerman } from './german.js';
 import { handleHealth, checkHealth } from './health.js';
 import { handleIntake } from './intake.js';
@@ -358,6 +360,22 @@ async function handleKitchen(request, env, rest, url) {
     const out = batch.ops.length ? await kitchen(env, code, '/apply', { ops: batch.ops }) : await kitchen(env, code, '/read');
     if (out.data.error) return json(out.data, request, out.status);
     return json({ rev: out.data.rev, updated: out.data.updated, items: out.data.items, away: out.data.away, rejected: batch.rejected }, request);
+  }
+  if (rest.length === 3 && rest[1] === 'photo') {
+    const id = rest[2];
+    if (!KITCHEN_ID.test(id)) return json({ error: 'bad id' }, request, 400);
+    if (request.method === 'GET') {
+      const r = await kitchenPhoto(env, code, id);
+      if (r.status !== 200) return json({ error: 'no photo' }, request, 410); // not 404: that means "wrong code" to the app
+      return new Response(r.body, { headers: { ...cors(request), 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' } });
+    }
+    if (request.method !== 'POST') return json({ error: 'method' }, request, 405);
+    if (Number(request.headers.get('Content-Length')) > KITCHEN_LIMITS.photoBytes) return json({ error: 'too large' }, request, 413);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (bytes.length > KITCHEN_LIMITS.photoBytes) return json({ error: 'too large' }, request, 413);
+    if (!isJpeg(bytes)) return json({ error: 'not a jpeg' }, request, 400);
+    const r = await kitchenPhoto(env, code, id, bytes);
+    return json(await r.json(), request, r.status);
   }
   return json({ error: 'not found' }, request, 404);
 }

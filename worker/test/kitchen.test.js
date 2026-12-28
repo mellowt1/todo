@@ -389,6 +389,52 @@ test('kitchen routes refuse bad bodies, wrong methods and unknown paths', async 
   assert.equal((await call(env, `/api/kitchen/${KIT}`, { method: 'OPTIONS', headers: { Origin: 'http://localhost:8080' } })).status, 204);
 });
 
+/* ---------- Photos of a dish he made ---------- */
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5]);
+const PHOTO = { id: 'photophoto000001', recipeId: 'recipe0000000001', day: '2026-12-28', shown: 5 };
+const photo = (env, id, body, code = KIT) => call(env, `/api/kitchen/${code}/photo/${id}`, body ? { method: 'POST', body, headers: { 'Content-Type': 'image/jpeg', Origin: 'https://mellowt1.github.io' } } : { headers: { Origin: 'https://mellowt1.github.io' } });
+
+test('photo records: a recipe, a day and when it was last chosen', () => {
+  const clean = (over) => cleanOp(up('photo', { ...PHOTO, ...over }), NOW);
+  assert.deepEqual(clean({ extra: 1 }).item, { type: 'photo', ...PHOTO, updatedAt: NOW });
+  assert.equal(clean({ shown: 0 }).item.shown, 0);
+  for (const over of [{ id: 'NO' }, { recipeId: '../x' }, { day: '2026-02-30' }, { day: undefined }, { shown: -1 }, { shown: '5' }, { shown: 1.5 }]) assert.equal(clean(over), null);
+});
+
+test('a photo: its record first, then the picture, back byte for byte, gone with its record', async () => {
+  const env = makeEnv();
+  assert.equal((await photo(env, PHOTO.id, JPEG)).status, 409); // no record: nothing is kept
+  assert.equal((await photo(env, PHOTO.id)).status, 410);
+  await post(env, [up('photo', PHOTO)]);
+  assert.equal((await photo(env, PHOTO.id, JPEG)).status, 200);
+  const r = await photo(env, PHOTO.id);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('Content-Type'), 'image/jpeg');
+  assert.equal(r.headers.get('Access-Control-Allow-Origin'), 'https://mellowt1.github.io');
+  assert.deepEqual(new Uint8Array(await r.arrayBuffer()), JPEG);
+  // never among the records or in the export
+  assert.equal((await (await call(env, `/api/kitchen/${KIT}`)).json()).items.length, 1);
+  assert.ok(!('p:' + PHOTO.id in (await (await call(env, '/api/admin/kitchen/export', { headers: { Authorization: 'Bearer ' + ADMIN } })).json())));
+  await post(env, [del('photo', PHOTO.id, NOW + 1)]);
+  assert.equal((await photo(env, PHOTO.id)).status, 410);
+  assert.equal([...env.KITCHEN_STORE.storages.values()][0].m.has('p:' + PHOTO.id), false);
+  // Undo: the record again with a newer stamp, then the picture again
+  await post(env, [up('photo', PHOTO, NOW + 2)]);
+  assert.equal((await photo(env, PHOTO.id, JPEG)).status, 200);
+  assert.equal((await photo(env, PHOTO.id)).status, 200);
+});
+
+test('the photo route takes a JPEG of a normal size, with the kitchen code only', async () => {
+  const env = makeEnv();
+  await post(env, [up('photo', PHOTO)]);
+  assert.equal((await photo(env, PHOTO.id, new Uint8Array([0x3c, 0x73, 0x76, 0x67]))).status, 400); // an svg
+  const big = new Uint8Array(LIMITS.photoBytes + 1); big.set(JPEG);
+  assert.equal((await photo(env, PHOTO.id, big)).status, 413);
+  assert.equal((await photo(env, 'NOT-AN-ID', JPEG)).status, 400);
+  assert.equal((await photo(env, PHOTO.id, JPEG, TODO)).status, 404);
+  assert.equal((await call(env, `/api/kitchen/${KIT}/photo/${PHOTO.id}`, { method: 'PUT', body: JPEG })).status, 405);
+});
+
 /* ---------- Admin ---------- */
 
 test('admin recipes: token, upsert of one or many, ids kept, all or nothing with reasons', async () => {
