@@ -399,6 +399,10 @@ test('photo records: a recipe, a day and when it was last chosen', () => {
   assert.deepEqual(clean({ extra: 1 }).item, { type: 'photo', ...PHOTO, updatedAt: NOW });
   assert.equal(clean({ shown: 0 }).item.shown, 0);
   for (const over of [{ id: 'NO' }, { recipeId: '../x' }, { day: '2026-02-30' }, { day: undefined }, { shown: -1 }, { shown: '5' }, { shown: 1.5 }]) assert.equal(clean(over), null);
+  // a free photo found for the recipe carries its maker
+  const credit = { by: 'A  Maker', lic: 'CC BY 2.0', page: "https://commons.wikimedia.org/wiki/File:Pie_(1).jpg" };
+  assert.deepEqual(clean({ credit: { ...credit, extra: 1 } }).item.credit, { ...credit, by: 'A Maker' });
+  for (const c of ['x', [], { ...credit, by: '' }, { ...credit, page: 'javascript:alert(1)' }, { ...credit, page: 'https://a.b/"onclick' }]) assert.equal(clean({ credit: c }), null);
 });
 
 test('a photo: its record first, then the picture, back byte for byte, gone with its record', async () => {

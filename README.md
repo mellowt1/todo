@@ -96,6 +96,7 @@ The Kitchen app (repo `mellowt1/kitchen`) keeps the week's dinners, recipes, the
 Records, each merged on its own like the to-do's tasks (newest `updatedAt` wins, a delete leaves a tombstone for 90 days):
 
 * `recipe`: `{ id, title, servings, time, veg, ingredients: [{ qty, unit, item, aisle }], steps: [text], notes }`. `qty` is a number or `null` ("salt to taste"). `aisle` is one of `produce, bread, dairy, meat, vegetarian, pasta, tins, baking, spices, frozen, drinks, household, other`, in the shop's order.
+* `photo`: `{ id, recipeId, day, shown, credit? }`, a picture of a dish. The JPEG itself goes to `POST /api/kitchen/:code/photo/:id` (up to 1.5 MB) once the record is there, and comes back with a `GET`. With `credit: { by, lic, page }` it is a free photo found for the recipe, else one Paul took. Not in the export or the backup.
 * `day`: id `2026-W39:sat` (ISO week, Monday first). `kind` is `recipe` (with `recipeId`), `text` (with `text`) or `pizza`; `servings` optional.
 * `extra`: a free item on one week's shopping list, `{ id, week, text, qty, aisle }`.
 * `tick`: a ticked line, id `2026-W39|<item key>`, `{ on }`.

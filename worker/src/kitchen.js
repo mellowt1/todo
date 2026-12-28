@@ -14,8 +14,9 @@
  *   dough   { id: "dough", size, count, thickness, gf, night, tweaks, toppings }   one settings record;
  *           toppings { pizza: [{ qty, unit, item, aisle }], flammkuchen: [...] } go on the list each such night
  *   staple  { id: "<item key>", on }                in the house as a rule: off the list in every week
- *   photo   { id, recipeId, day, shown }           a picture of a dish he made on a day; the dish shows the one with
- *           the newest shown (ms), or its book photo when that is 0. The picture itself is kept beside the
+ *   photo   { id, recipeId, day, shown, credit? }  a picture of a dish he made on a day; the dish shows the one with
+ *           the newest shown (ms), or its book photo when that is 0. With credit { by, lic, page } it is not his
+ *           but a free one that Claude found for the recipe: his own go before it. The picture itself is kept beside the
  *           records (kitchen-store.js, p:<id>) and has its own route.
  *
  * Every record also carries updatedAt (ms since epoch) and its type. An op is
@@ -253,7 +254,16 @@ function cleanPhoto(it) {
   if (typeof it.recipeId !== 'string' || !ID.test(it.recipeId)) return bad('recipeId');
   if (!validDate(it.day)) return bad('day');
   if (!int(it.shown, 0, 8.64e15)) return bad('shown');
-  return { value: { recipeId: it.recipeId, day: it.day, shown: it.shown } };
+  const value = { recipeId: it.recipeId, day: it.day, shown: it.shown };
+  if (it.credit !== undefined && it.credit !== null) {
+    const c = it.credit;
+    if (typeof c !== 'object' || Array.isArray(c)) return bad('credit');
+    const by = cleanLine(c.by, 120);
+    const lic = cleanLine(c.lic, 40);
+    if (by === null || lic === null || typeof c.page !== 'string' || c.page.length > 600 || !/^https:\/\/[a-z0-9.-]+\/[^\s"'<>]*$/i.test(c.page)) return bad('credit');
+    value.credit = { by, lic, page: c.page };
+  }
+  return { value };
 }
 
 // A JPEG, by its first bytes: the only thing the photo route stores.
