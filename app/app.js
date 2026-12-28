@@ -1221,14 +1221,15 @@
   }
 
   // day: in Soon, the date column at the left, on the first task of each day.
-  function rowHtml(it, enter, day) {
+  // lead: the first task of Today, on a larger card (2026-12-28).
+  function rowHtml(it, enter, day, lead) {
     // A task in Today can go to the evening and back; elsewhere the first button is Today.
     const eve = it.section === 'today' ? '<button data-eve>' + (isEve(it) ? 'Daytime' : 'Evening') + '</button>' : '';
     const moves = eve + SECTIONS.filter(placeShown).filter((s) => !(eve && s === 'today')).map((s) =>
       '<button data-move="' + s + '"' + (s === it.section ? ' aria-current="true" tabindex="-1"' : '') + '>' + LABEL[s] + '</button>').join('');
     const w = chaseOf(it);
     const pic = picOf(it);
-    return '<li class="row k-' + pic.kind + (enter ? ' enter' : '') + (w ? ' chase' : '') + (day !== undefined ? ' dated' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
+    return '<li class="row k-' + pic.kind + (enter ? ' enter' : '') + (w ? ' chase' : '') + (lead ? ' lead' : '') + (day !== undefined ? ' dated' : '') + '" data-id="' + it.id + '" tabindex="-1"' + (desk.matches ? ' draggable="true"' : '') + '>' +
       (day || '') +
       '<div class="swipe-done" aria-hidden="true"><svg class="ic ic-2" width="24" height="24"><use href="#i-check"/></svg></div>' +
       '<div class="swipe-move"><span class="move-group">' + moves + '</span></div>' +
@@ -1449,7 +1450,7 @@
       const lanesTab = ui.section === 'lanes';
       const laneHead = (it, i) => ((i === 0 ? it.section !== 'someday' : rows[i - 1].section !== it.section)
         ? '<li class="sublabel sublabel-lane">' + (it.section === 'someday' ? 'The rest' : LABEL[it.section]) + '<span>' + rows.filter((r) => r.section === it.section).length + '</span></li>' : '');
-      html = rows.map((it, i) => (lanesTab ? laneHead(it, i) : eveHead(it, i) + label(it, i) + monthHead(it, i)) + rowHtml(it, justAdded.has(it.id), dayMark(it, i))).join('');
+      html = rows.map((it, i) => (lanesTab ? laneHead(it, i) : eveHead(it, i) + label(it, i) + monthHead(it, i)) + rowHtml(it, justAdded.has(it.id), dayMark(it, i), i === 0 && ui.section === 'today' && !isEve(it))).join('');
       if (cals.length) {
         html += '<li class="sublabel sublabel-fold"><button type="button" class="rep-fold cal-fold" aria-expanded="' + calOpen + '">' +
           CAL_ICON + cals.length + ' on the calendar</button></li>';

@@ -42,6 +42,7 @@ await Promise.all([
     ok(await p.locator('#list .row .pic use').count() === 4 && await p.locator('#list .skill, #list .tbatt').count() === 0, 'Today: a picture on every task, no skills or batteries');
     ok(/ 4 to do$|, 4 to do$/.test(await p.locator('#dateLine').textContent()), 'the date and what is left under the title');
     if (!own) {
+      ok(await p.locator('.row.lead').count() === 1 && (await p.locator('.row.lead').innerText()).includes('Pay the plumber') && await p.evaluate(() => { const h = [...document.querySelectorAll('#list .row')].map((r) => r.offsetHeight); return h[0] > h[1] * 1.5; }), 'the first task leads on a larger card');
       ok(await row(p, 'Pay the plumber').locator('.tdue.late').count() === 1, 'a late task says so');
       await row(p, 'Stretches').locator('.text').tap(); await p.waitForTimeout(600); await shot(p, 'edit');
       ok(await p.locator('#chipRow [data-k=energy]').count() === 0, 'no energy in the edit sheet');
