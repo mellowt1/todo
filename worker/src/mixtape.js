@@ -82,7 +82,7 @@ export function listening(pages) {
   return out;
 }
 
-const norm = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+export const norm = (s) => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
   .replace(/\s[-–]\s.*$/, '').replace(/[([].*?[)\]]/g, '').replace(/&/g, 'and').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 const near = (a, b) => !!a && !!b && (a === b || a.includes(b) || b.includes(a));
 
@@ -97,7 +97,7 @@ export function matchTrack(items, artist, song) {
   return null;
 }
 
-const key = (artist, song) => norm(String(artist).split(/,|&| feat\.? | ft\.? /i)[0]) + '|' + norm(song);
+export const key = (artist, song) => norm(String(artist).split(/,|&| feat\.? | ft\.? /i)[0]) + '|' + norm(song);
 
 /* Pure: Claude's picks -> [{ artist, song }] to search, in playing order: each song once, none he
  * already plays (by name), at most SIZE.perArtist by one artist, a nameless one left out. */
