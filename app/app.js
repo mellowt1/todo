@@ -856,18 +856,6 @@
     return true;
   }
 
-  /* Paul's open tasks into the new lanes, once (2026-12-28, his yes): by id, and only while a task is still
-   * where it was and nobody has touched it since, so a later move of his own is never undone. */
-  let toMove = ['4jphbo4jpif9xg4t', 'f7exppf2d1iv3y8i', 'x6b1nvft80mtd0oa', 'xwxuuz9ty5n6tj0y', 'km5d4vewxjl5ougn', 'oqp5oxxky8xk3cwo'];
-  function moveOnce() {
-    const ids = toMove;
-    toMove = null;
-    for (const id of ids) {
-      const it = items[id];
-      if (it && !it.done && (it.section === 'soon' || it.section === 'someday') && it.updatedAt < MOVE_BEFORE) upsert(Object.assign({}, it, { section: 'others', pos: it.pos }));
-    }
-  }
-  const MOVE_BEFORE = Date.UTC(2026, 11, 28, 11, 30);
   async function poll() {
     if (document.hidden || polling) return;
     if (st.queue.length && !inflight) flush();
@@ -877,7 +865,6 @@
       if (refused(r.status, d)) return showNoCode();
       if (!r.ok || !d) throw new Error('status ' + r.status);
       if (!d.unchanged) applyServer(d);
-      if (toMove) moveOnce();
       if (!loaded) { loaded = true; render(); }
       loadEnergy(); // the dial may have been set in Morning or Day
       if (++pollCount % 6 === 1) loadWaiting(); // Waiting on, about once a minute
