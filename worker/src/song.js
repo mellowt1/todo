@@ -3,6 +3,10 @@
  * no Claude, no search, nothing new to him. A song stays away for KEEP_DAYS, an artist for ARTIST_DAYS
  * where the choice allows it. When every song has had its turn, the one from longest ago comes back.
  *
+ * Since 2026-12-28 only the hype ones: upbeat, hype, hard rap (Paul: "upbeat, hype, aggresive rap that kind
+ * of stuff"). Spotify gives no energy score, so his songs are sorted once on the PC (the PC's daily job, songs.mjs,
+ * the Claude subscription, no API) and the new ones every day. Until the first sort any of his songs can come.
+ *
  *   GET  /api/song/:code        -> { date, song: { title, artist, cover, url, uri, ms } | null, why? }
  *   POST /api/song/:code/play   <- { kind: "phone" | "computer" }  -> { ok, device? } | { ok: false, why, waiting? }
  *   POST /api/song/:code/pause  -> { ok }            only when today's song is what is playing
@@ -10,16 +14,21 @@
  *   POST /api/song/:code/end    -> { ended } | { ended: false, left }
  *        Spotify goes on with songs of its own after a single one. The page asks this just before
  *        the end; the song is paused in its last seconds, so the music stops there.
+ *   GET  /api/song/:code/sort?from=0  -> { new: [{ id, title, artist }], next: 400 | null, hype, rest }  not sorted yet
+ *   POST /api/song/:code/sort   <- { yes: [ids], no: [ids] }  -> { ok, hype, rest }  only ids the hub read itself
  *
  * The song to play is always the hub's own, never one a request names. Music Paul put on himself is
  * never paused: pause and end look at what is playing first.
- * KV: song:days { days: [{ date, song }] }, newest first. The login and scopes are src/spotify.js. */
+ * KV: song:days { days: [{ date, song }] }, newest first; song:hype { songs: [song], no: [ids] }, the sort;
+ * song:new { songs: [song] }, read and waiting for the sort. The login and scopes are src/spotify.js. */
 
 import { CODE, safeEqual } from './todo.js';
 import { local, addDays } from './morning.js';
 import { accessToken, canMake, configured, play, API, KINDS } from './spotify.js';
 
 export const DAYS_KEY = 'song:days';
+export const HYPE_KEY = 'song:hype';
+export const NEW_KEY = 'song:new';
 export const KEEP_DAYS = 60;
 export const ARTIST_DAYS = 7;
 export const LAST = 2500; // the song's last ms, in which it may be paused
@@ -93,6 +102,50 @@ async function hisSongs(token, date) {
   return songsFrom([years, months, liked, older]);
 }
 
+const idOf = (song) => song.uri.slice(-22);
+
+export async function readHype(env) {
+  const d = await env.HUB_KV.get(HYPE_KEY, 'json');
+  return { songs: d && Array.isArray(d.songs) ? d.songs : [], no: d && Array.isArray(d.no) ? d.no : [] };
+}
+async function readNew(env) {
+  const d = await env.HUB_KV.get(NEW_KEY, 'json');
+  return d && Array.isArray(d.songs) ? d.songs : [];
+}
+
+/* His songs that nobody sorted yet: the most played ones and the liked ones from `from` on, SCAN at a time. */
+const SCAN = 400;
+export async function unsorted(env, from, now = Date.now()) {
+  const token = configured(env) ? await accessToken(env, now) : null;
+  if (!token) return null;
+  const offsets = Array.from({ length: SCAN / 50 }, (_, i) => from + i * 50);
+  const [top, ...liked] = await Promise.all([
+    from ? [] : Promise.all(['long_term', 'medium_term', 'short_term'].map((range) => get(token, '/me/top/tracks?time_range=' + range + '&limit=50'))),
+    ...offsets.map((o) => get(token, '/me/tracks?limit=50&offset=' + o)),
+  ]);
+  if (liked.some((d) => !d)) return null; // a page Spotify did not give: asked again next time
+  const total = Number(liked[0].total) || 0;
+  const [hype, waiting] = await Promise.all([readHype(env), readNew(env)]);
+  const known = new Set([...hype.songs.map(idOf), ...hype.no]);
+  const found = songsFrom([...top, ...liked]).filter((s) => !known.has(idOf(s)));
+  const all = new Map([...waiting, ...found].map((s) => [idOf(s), s]));
+  if (all.size !== waiting.length) await env.HUB_KV.put(NEW_KEY, JSON.stringify({ songs: [...all.values()] }));
+  return { new: found.map((s) => ({ id: idOf(s), title: s.title, artist: s.artist })), next: from + SCAN < total ? from + SCAN : null, hype: hype.songs.length, rest: hype.no.length };
+}
+
+/* The sort: yes is hype, no is not. A song can change sides later. Ids the hub never read are left out. */
+export async function sortSongs(env, body) {
+  const ids = (x) => (Array.isArray(x) ? x.filter((i) => TID.test(i)) : []);
+  const yes = new Set(ids(body && body.yes)), no = new Set(ids(body && body.no).filter((i) => !yes.has(i)));
+  const [hype, waiting] = await Promise.all([readHype(env), readNew(env)]);
+  const songs = new Map([...waiting.filter((s) => yes.has(idOf(s))), ...hype.songs.filter((s) => !no.has(idOf(s)))].map((s) => [idOf(s), s]));
+  const seen = new Set([...waiting, ...hype.songs].map(idOf));
+  const rest = new Set([...hype.no, ...[...no].filter((i) => seen.has(i))].filter((i) => !songs.has(i)));
+  await env.HUB_KV.put(HYPE_KEY, JSON.stringify({ songs: [...songs.values()], no: [...rest] }));
+  await env.HUB_KV.put(NEW_KEY, JSON.stringify({ songs: waiting.filter((s) => !songs.has(idOf(s)) && !rest.has(idOf(s))) }));
+  return { ok: true, hype: songs.size, rest: rest.size };
+}
+
 async function readDays(env) {
   const d = await env.HUB_KV.get(DAYS_KEY, 'json');
   return d && Array.isArray(d.days) ? d.days.filter((x) => x && x.date && x.song && x.song.uri) : [];
@@ -100,14 +153,16 @@ async function readDays(env) {
 
 export async function todaysSong(env, now = Date.now()) {
   const date = local(now).date;
-  const days = await readDays(env);
-  const today = days.find((d) => d.date === date);
-  if (today) return { date, song: today.song };
+  const [kept, hype] = await Promise.all([readDays(env), readHype(env)]);
+  const today = kept.find((d) => d.date === date);
+  // A song that is not a hype one (picked before the sort, or sorted out today) makes way for one that is.
+  if (today && (!hype.songs.length || hype.songs.some((s) => s.uri === today.song.uri))) return { date, song: today.song };
+  const days = kept.filter((d) => d !== today);
   if (!configured(env)) return { date, song: null, why: 'not set up' };
   const token = await accessToken(env, now);
   if (!token) return { date, song: null, why: 'not connected' };
   if (!(await canMake(env))) return { date, song: null, why: 'connect again' };
-  const song = pick(await hisSongs(token, date), days, date);
+  const song = pick(hype.songs.length ? hype.songs : await hisSongs(token, date), days, date);
   if (!song) return { date, song: null, why: 'no songs' };
   // Longer than KEEP_DAYS, so "longest ago" is known once every song has had its turn.
   await env.HUB_KV.put(DAYS_KEY, JSON.stringify({ days: [{ date, song }, ...days].slice(0, 400) }));
@@ -137,7 +192,21 @@ export async function handleSong(request, env, rest, json, ctx, now = Date.now()
   const [code = '', act] = rest;
   if (!CODE.test(code)) return json({ error: 'bad code' }, request, 400);
   if (!env.TODO_CODE || !safeEqual(code, env.TODO_CODE)) return json({ error: 'unknown code' }, request, 404);
-  if (rest.length > 2 || (act !== undefined && !['play', 'pause', 'now', 'end'].includes(act))) return json({ error: 'not found' }, request, 404);
+  if (rest.length > 2 || (act !== undefined && !['play', 'pause', 'now', 'end', 'sort'].includes(act))) return json({ error: 'not found' }, request, 404);
+  if (act === 'sort') {
+    if (request.method === 'GET') {
+      const from = Number(new URL(request.url).searchParams.get('from') || 0);
+      if (!Number.isInteger(from) || from < 0 || from > 20000 || from % 50) return json({ error: 'from' }, request, 400);
+      const out = await unsorted(env, from, now);
+      return out ? json(out, request) : json({ error: 'spotify' }, request, 502);
+    }
+    if (request.method !== 'POST') return json({ error: 'method' }, request, 405);
+    const text = await request.text();
+    let body = null;
+    try { body = text.length < 100000 ? JSON.parse(text) : null; } catch (e) { /* answered below */ }
+    if (!body || !(Array.isArray(body.yes) || Array.isArray(body.no))) return json({ error: 'yes or no: ids' }, request, 400);
+    return json(await sortSongs(env, body), request);
+  }
   if (request.method !== (act ? 'POST' : 'GET')) return json({ error: 'method' }, request, 405);
 
   const today = await todaysSong(env, now);

@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { songsFrom, pick, KEEP_DAYS, DAYS_KEY } from '../src/song.js';
+import { songsFrom, pick, KEEP_DAYS, DAYS_KEY, HYPE_KEY, NEW_KEY } from '../src/song.js';
 import { seal, SCOPES, PLAY_SCOPES } from '../src/spotify.js';
 import { addDays } from '../src/morning.js';
 
@@ -103,4 +103,60 @@ test('pause, now and end leave other music alone', async () => {
   assert.equal((await call(e, CODE + '/end', {})).d.ended, true); assert.equal(paused(), true);
   sp.player = { is_playing: true, progress_ms: 0, item: { uri: 'spotify:track:' + id(88), linked_from: { uri: s.uri }, duration_ms: 200000 } };
   await call(e, CODE + '/pause', {}); assert.equal(paused(), true);
+});
+
+test('sort: what is not sorted yet, then only the hype songs come', async () => {
+  const e = await env();
+  const before = (await call(e, CODE)).d.song; // picked before the sort
+  let r = await call(e, CODE + '/sort');
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.d.new.map((s) => s.title).sort(), ['Song 1', 'Song 2', 'Song 4']);
+  assert.deepEqual(Object.keys(r.d.new[0]), ['id', 'title', 'artist']);
+  assert.equal(r.d.next, null);
+  // One is hype; an id the hub never read is left out.
+  const yes = [4, 2, 1].map(id).find((i) => !before.uri.endsWith(i));
+  const no = [1, 2, 4].map(id).filter((i) => i !== yes);
+  r = await call(e, CODE + '/sort', { yes: [yes, id(77)], no: [...no, id(78)] });
+  assert.deepEqual(r.d, { ok: true, hype: 1, rest: 2 });
+  assert.deepEqual(JSON.parse(e.HUB_KV.m.get(NEW_KEY)).songs, []);
+  // Today's own song was not hype, so it makes way; the days after keep to the list.
+  assert.equal((await call(e, CODE)).d.song.uri, 'spotify:track:' + yes);
+  assert.equal(sp.calls.length, 0, 'the sorted list is enough, Spotify is not asked');
+  assert.equal((await call(e, CODE)).d.song.uri, 'spotify:track:' + yes);
+  assert.equal(JSON.parse(e.HUB_KV.m.get(DAYS_KEY)).days.length, 1);
+  assert.equal((await call(e, CODE, null, NOW + 864e5)).d.song.uri, 'spotify:track:' + yes);
+  assert.deepEqual((await call(e, CODE + '/sort')).d.new, [], 'sorted once, never again');
+  // Changing sides.
+  assert.deepEqual((await call(e, CODE + '/sort', { no: [yes] })).d, { ok: true, hype: 0, rest: 3 });
+});
+
+test('sort: his whole library, a part at a time; a page Spotify does not give is not taken for the end', async () => {
+  const e = await env();
+  const real = globalThis.fetch;
+  let broken = false;
+  globalThis.fetch = async (url) => {
+    const u = new URL(url), at = Number(u.searchParams.get('offset') || 0);
+    if (u.pathname.endsWith('/top/tracks')) return new Response('', { status: 429 });
+    if (broken && at === 450) return new Response('', { status: 429 });
+    return Response.json({ total: 520, items: Array.from({ length: Math.max(0, Math.min(50, 520 - at)) }, (_, i) => ({ track: track(1000 + at + i) })) });
+  };
+  try {
+    let r = await call(e, CODE + '/sort?from=0');
+    assert.equal(r.d.new.length, 400); assert.equal(r.d.next, 400);
+    broken = true;
+    assert.equal((await call(e, CODE + '/sort?from=400')).status, 502);
+    broken = false;
+    r = await call(e, CODE + '/sort?from=400');
+    assert.equal(r.d.new.length, 120); assert.equal(r.d.next, null);
+    assert.equal(JSON.parse(e.HUB_KV.m.get(NEW_KEY)).songs.length, 520);
+  } finally { globalThis.fetch = real; }
+});
+
+test('sort: the code, the method and the body are checked', async () => {
+  const e = await env();
+  assert.equal((await call(e, 'zzzzzzzz12345678/sort')).status, 404);
+  assert.equal((await call(e, CODE + '/sort?from=7')).status, 400);
+  assert.equal((await call(e, CODE + '/sort', { maybe: [] })).status, 400);
+  assert.equal((await call(e, CODE + '/sort', undefined, NOW, 'DELETE')).status, 405);
+  assert.equal(e.HUB_KV.m.has(HYPE_KEY), false);
 });
